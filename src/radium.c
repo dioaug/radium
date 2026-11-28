@@ -11,7 +11,7 @@
 #include <time.h>
 #include "core.h"
 #include "ui/errors.h"
-#include "lua.h"
+#include "lua/lua.h"
 
 int
 main(int argc, char *argv[])

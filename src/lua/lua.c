@@ -6,12 +6,10 @@
 #include <lauxlib.h>
 #include <lualib.h>
 
-#include "core.h"
-#include "ui/errors.h"
+#include "../util.h"
 #include "lua.h"
-
-#define STARTUP "radium.startup" /* registry field with the functions given to on_startup() */
-#define CONFIGDIR "radium.configdir"
+#include "lua_core.h"
+#include "lua_utils.h"
 
 static lua_State *state;
 
@@ -34,100 +32,6 @@ call(lua_State *L)
 	if (lua_pcall(L, 0, 0, base) != LUA_OK)
 		fprintf(stderr, "radium: %s\n", lua_tostring(L, -1));
 	lua_settop(L, base - 1);
-}
-
-static int
-radium_onstartup(lua_State *L)
-{
-	int i, n = lua_gettop(L);
-
-	for (i = 1; i <= n; i++)
-		luaL_checktype(L, i, LUA_TFUNCTION);
-	lua_getfield(L, LUA_REGISTRYINDEX, STARTUP);
-	for (i = 1; i <= n; i++) {
-		lua_pushvalue(L, i);
-		lua_rawseti(L, -2, lua_rawlen(L, -2) + 1);
-	}
-	return 0;
-}
-
-static const char *
-where(lua_State *L)
-{
-	lua_Debug ar;
-	const char *file;
-
-	if (!lua_getstack(L, 1, &ar) || !lua_getinfo(L, "Sl", &ar) || ar.currentline <= 0)
-		return NULL;
-	file = strrchr(ar.short_src, '/');
-	return lua_pushfstring(L, "%s:%d", file ? file + 1 : ar.short_src, ar.currentline);
-}
-
-static int
-radium_loadfonts(lua_State *L)
-{
-	int i, n = lua_gettop(L);
-	const char *at;
-
-	for (i = 1; i <= n; i++)
-		luaL_checkstring(L, i);
-	at = where(L);
-	for (i = 1; i <= n; i++) {
-		if (lua_tostring(L, i)[0] == '/')
-			lua_pushvalue(L, i);
-		else {
-			lua_getfield(L, LUA_REGISTRYINDEX, CONFIGDIR);
-			lua_pushvalue(L, i);
-			lua_concat(L, 2);
-		}
-		if (!drw_font_add(lua_tostring(L, -1)))
-			ui_errors_add(at, "Cannot load font **%s**", lua_tostring(L, i));
-		lua_pop(L, 1);
-	}
-	return 0;
-}
-
-static int
-luaopen_radium(lua_State *L)
-{
-	static const luaL_Reg funcs[] = {
-		{ "on_startup", radium_onstartup },
-		{ "load_fonts", radium_loadfonts },
-		{ NULL, NULL }
-	};
-
-	luaL_newlib(L, funcs);
-	return 1;
-}
-
-static int
-utils_runsh(lua_State *L)
-{
-	const char *cmd = lua_tostring(L, lua_upvalueindex(1));
-
-	spawn(&(Arg){ .v = (const char *[]){ "/bin/sh", "-c", cmd, NULL } });
-	return 0;
-}
-
-static int
-utils_sh(lua_State *L)
-{
-	luaL_checkstring(L, 1);
-	lua_settop(L, 1);
-	lua_pushcclosure(L, utils_runsh, 1);
-	return 1;
-}
-
-static int
-luaopen_radium_utils(lua_State *L)
-{
-	static const luaL_Reg funcs[] = {
-		{ "sh", utils_sh },
-		{ NULL, NULL }
-	};
-
-	luaL_newlib(L, funcs);
-	return 1;
 }
 
 void
