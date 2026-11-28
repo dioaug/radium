@@ -185,7 +185,7 @@ ui_bar_modules_setup(ModuleGroup *groups)
 					.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
 				},
 				.base = {
-					.textColor = {1.0, 0.0, 0.0, 1.0},
+					.textColor = {1.0, 1.0, 1.0, 1.0},
 					.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
 				},
 				.subdued = {

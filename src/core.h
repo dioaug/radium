@@ -29,8 +29,7 @@ enum { NetSupported, NetWMName, NetWMState, NetWMCheck,
 	NetWMFullscreen, NetActiveWindow, NetWMWindowType,
 	NetWMWindowTypeDialog, NetWMWindowTypeDock, NetWMWindowTypeToolbar, NetClientList, NetDesktopNames, NetDesktopViewport, NetNumberOfDesktops, NetCurrentDesktop, NetLast }; /* EWMH atoms */
 enum { WMProtocols, WMDelete, WMState, WMTakeFocus, WMChangeState, WMLast }; /* default atoms */
-enum { ClkTagBar, ClkLtSymbol, ClkStatusText, ClkWinTitle,
-	ClkClientWin, ClkClientBorder, ClkRootWin, ClkLast }; /* clicks */
+enum { ClkTagBar, ClkClientWin, ClkClientBorder, ClkRootWin, ClkLast }; /* clicks */
 
 typedef union {
 	int i;
@@ -140,7 +139,6 @@ void focusin(XEvent *e);
 Atom getatomprop(Client *c, Atom prop);
 int getrootptr(int *x, int *y);
 long getstate(Window w);
-pid_t getstatusbarpid();
 int gettextprop(Window w, Atom atom, char *text, unsigned int size);
 void grabbuttons(Client *c, int focused);
 void grabkeys(void);
@@ -185,7 +183,6 @@ int updategeom(void);
 void updatenumlockmask(void);
 void updateresizewin(Client *c);
 void updatesizehints(Client *c);
-void updatestatus(void);
 void updatetitle(Client *c);
 void updatewindowtype(Client *c);
 void updatewmhints(Client *c);
@@ -217,7 +214,6 @@ void tagmon(const Arg *arg);
 void quit(const Arg *arg);
 void toggletag(const Arg *arg);
 void toggleview(const Arg *arg);
-void sigstatusbar(const Arg *arg);
 void movemouse(const Arg *arg);
 void resizemouse(const Arg *arg);
 
