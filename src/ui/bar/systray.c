@@ -22,7 +22,7 @@
 #define VERSION_MINOR               0
 #define XEMBED_EMBEDDED_VERSION (VERSION_MAJOR << 16) | VERSION_MINOR
 
-static const int showsystray        = 1;        /* 0 means no systray */
+int showsystray;
 
 typedef struct Systray   Systray;
 struct Systray {

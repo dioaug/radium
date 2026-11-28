@@ -1,0 +1,155 @@
+/* See LICENSE file for copyright and license details. */
+#include <lua.h>
+#include <lauxlib.h>
+
+#include "../ui/bar/bar.h"
+#include "../ui/errors.h"
+#include "../../lib/dynarray/dynarray.h"
+#include "lua.h"
+#include "lua_bar.h"
+
+#define MODULE "radium.bar.module"
+
+static int
+module_gc(lua_State *L)
+{
+	ui_bar_modules_free(lua_touserdata(L, 1));
+	return 0;
+}
+
+static int
+modules_tags(lua_State *L)
+{
+	const char *at, *id;
+	Module *mod;
+	int i, n, idtype, titletype;
+
+	luaL_checktype(L, 1, LUA_TTABLE);
+	lua_settop(L, 1);
+	luaL_argcheck(L, lua_geti(L, 1, 1) == LUA_TTABLE, 1, "the list of tags is missing");
+	lua_getfield(L, 1, "config");
+	luaL_argcheck(L, lua_isnil(L, 3) || lua_istable(L, 3), 1, "config must be a table");
+	if (lua_istable(L, 3))
+		lua_getfield(L, 3, "hidevacant");
+	else
+		lua_pushnil(L);
+	at = rlua_where(L);
+	if (mons)
+		ui_errors_add(at, "Cannot create tags after radium started, create them in the config");
+	else {
+		cleartags();
+		n = luaL_len(L, 2);
+		for (i = 1; i <= n; i++) {
+			lua_settop(L, 5);
+			if (lua_geti(L, 2, i) != LUA_TTABLE) {
+				ui_errors_add(at, "Failed to create tag number %d, it isn't a table", i);
+				continue;
+			}
+			idtype = lua_getfield(L, 6, "id");
+			titletype = lua_getfield(L, 6, "title");
+			id = idtype == LUA_TSTRING ? lua_tostring(L, 7) : NULL;
+			if (idtype == LUA_TNIL)
+				ui_errors_add(at, "Failed to create tag number %d, it has no **id**", i);
+			else if (!id || !id[0])
+				ui_errors_add(at, "Failed to create tag number %d, its **id** must be a non-empty string", i);
+			else if (titletype != LUA_TNIL && titletype != LUA_TSTRING)
+				ui_errors_add(at, "Failed to create tag **%s**, its **title** must be a string", id);
+			else if (tagindex(id) >= 0)
+				ui_errors_add(at, "Failed to create tag **%s**, another tag has the same id", id);
+			else if (!addtag(id, titletype == LUA_TSTRING ? lua_tostring(L, 8) : id))
+				ui_errors_add(at, "Failed to create tag **%s**, radium can't have more than %d tags", id, MAXTAGS);
+		}
+		if (!ntags)
+			ui_errors_add(at, "No tags were created, so radium uses its default ones");
+	}
+	lua_settop(L, 4);
+	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
+	*mod = ui_bar_modules_tags(lua_toboolean(L, 4));
+	luaL_setmetatable(L, MODULE);
+	return 1;
+}
+
+static int
+bar_switchtag(lua_State *L)
+{
+	viewtag(&(Arg){ .v = luaL_checkstring(L, 1) });
+	return 0;
+}
+
+void
+rlua_bar_set(lua_State *L, int idx)
+{
+	static const char *names[] = {
+		[ModuleGroupLeft] = "left",
+		[ModuleGroupCenter] = "center",
+		[ModuleGroupRight] = "right",
+	};
+	Module *groups[ModuleGroupLast], *mod;
+	const char *at;
+	int g, i, n;
+
+	idx = lua_absindex(L, idx);
+	if (!lua_istable(L, idx))
+		luaL_error(L, "radium.bar must be a table, got %s", luaL_typename(L, idx));
+	if (lua_getfield(L, idx, "modules") == LUA_TNIL) {
+		lua_pop(L, 1);
+		return;
+	}
+	if (!lua_istable(L, -1))
+		luaL_error(L, "radium.bar.modules must be a table, got %s", luaL_typename(L, -1));
+	for (g = 0; g < ModuleGroupLast; g++) {
+		lua_getfield(L, -1, names[g]);
+		if (!lua_isnil(L, -1) && !lua_istable(L, -1))
+			luaL_error(L, "radium.bar.modules.%s must be a table, got %s", names[g], luaL_typename(L, -1));
+		n = lua_istable(L, -1) ? lua_rawlen(L, -1) : 0;
+		for (i = 1; i <= n; i++) {
+			lua_rawgeti(L, -1, i);
+			if (!luaL_testudata(L, -1, MODULE))
+				luaL_error(L, "radium.bar.modules.%s[%d] must be a module, got %s", names[g], i, luaL_typename(L, -1));
+			lua_pop(L, 1);
+		}
+		lua_pop(L, 1);
+	}
+	at = rlua_where(L);
+	for (g = 0; g < ModuleGroupLast; g++) {
+		groups[g] = dynarray_create(Module);
+		lua_getfield(L, -2, names[g]);
+		n = lua_istable(L, -1) ? lua_rawlen(L, -1) : 0;
+		for (i = 1; i <= n; i++) {
+			lua_rawgeti(L, -1, i);
+			mod = lua_touserdata(L, -1);
+			if (!mod->layoutfunc)
+				ui_errors_add(at, "Cannot add the module at **radium.bar.modules.%s[%d]**, it was already added", names[g], i);
+			else {
+				dynarray_push(groups[g], *mod);
+				*mod = (Module){0};
+			}
+			lua_pop(L, 1);
+		}
+		lua_pop(L, 1);
+	}
+	lua_pop(L, 2);
+	ui_bar_setmodules(groups);
+}
+
+int
+luaopen_radium_bar(lua_State *L)
+{
+	static const luaL_Reg funcs[] = {
+		{ "switchtag", bar_switchtag },
+		{ NULL, NULL }
+	};
+	static const luaL_Reg modules[] = {
+		{ "tags", modules_tags },
+		{ NULL, NULL }
+	};
+
+	luaL_newmetatable(L, MODULE);
+	lua_pushcfunction(L, module_gc);
+	lua_setfield(L, -2, "__gc");
+	lua_pop(L, 1);
+	luaL_newlib(L, funcs);
+	luaL_newlib(L, modules);
+	lua_setfield(L, -2, "modules");
+	return 1;
+}

@@ -66,6 +66,8 @@ static const int edgecursor[16] = {
 	[EdgeLeft] = CurResizeL,
 };
 
+static const char *defaulttags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+
 /* button definitions */
 /* click can be ClkTagBar, ClkClientWin, ClkClientBorder, or ClkRootWin */
 static const Button buttons[] = {
@@ -87,21 +89,35 @@ Colormap cmap;
 
 Drw *drw;
 
+Tag tags[MAXTAGS];
+unsigned int ntags;
+
 struct Pertag {
 	unsigned int curtag, prevtag; /* current and previous tag */
-	int nmasters[LENGTH(tags) + 1]; /* number of windows in master area */
-	float mfacts[LENGTH(tags) + 1]; /* mfacts per tag */
-	unsigned int sellts[LENGTH(tags) + 1]; /* selected layouts */
-	const Layout *ltidxs[LENGTH(tags) + 1][2]; /* matrix of tags and layouts indexes  */
-	int showbars[LENGTH(tags) + 1]; /* display bar for the current tag */
-	Client *sel[LENGTH(tags) + 1]; /* selected client */
-	int createfconly[LENGTH(tags) + 1]; /* display bar for the current tag */
+	int nmasters[MAXTAGS + 1]; /* number of windows in master area */
+	float mfacts[MAXTAGS + 1]; /* mfacts per tag */
+	unsigned int sellts[MAXTAGS + 1]; /* selected layouts */
+	const Layout *ltidxs[MAXTAGS + 1][2]; /* matrix of tags and layouts indexes  */
+	int showbars[MAXTAGS + 1]; /* display bar for the current tag */
+	Client *sel[MAXTAGS + 1]; /* selected client */
+	int createfconly[MAXTAGS + 1]; /* display bar for the current tag */
 };
 
 /* compile-time check if all tags fit into an unsigned int bit array. */
-struct NumTags { char limitexceeded[LENGTH(tags) > 31 ? -1 : 1]; };
+struct NumTags { char limitexceeded[LENGTH(defaulttags) > MAXTAGS ? -1 : 1]; };
 
 /* function implementations */
+int
+addtag(const char *id, const char *title)
+{
+	if (ntags >= MAXTAGS || tagindex(id) >= 0)
+		return 0;
+	tags[ntags].id = estrdup(id);
+	tags[ntags].title = estrdup(title);
+	ntags++;
+	return 1;
+}
+
 void
 applyrules(Client *c)
 {
@@ -340,6 +356,7 @@ cleanup(void)
 // 	 free(scheme[i]);
 //  free(scheme);
 	ui_bar_cleanup();
+	cleartags();
     // free(threads);
 	XDestroyWindow(dpy, wmcheckwin);
 	drw_free(drw);
@@ -366,6 +383,18 @@ cleanupmon(Monitor *mon)
 }
 
 void
+cleartags(void)
+{
+	unsigned int i;
+
+	for (i = 0; i < ntags; i++) {
+		free(tags[i].id);
+		free(tags[i].title);
+	}
+	ntags = 0;
+}
+
+void
 clientmessage(XEvent *e)
 {
 	XClientMessageEvent *cme = &e->xclient;
@@ -385,8 +414,8 @@ clientmessage(XEvent *e)
 		if (cme->data.l[0] == IconicState)
 			setclientstate(c, c == selmon->sel ? NormalState : IconicState);
 	} else if (cme->message_type == netatom[NetActiveWindow]) {
-		for (i = 0; i < LENGTH(tags) && !((1 << i) & c->tags); i++);
-		if (i < LENGTH(tags)) {
+		for (i = 0; i < ntags && !((1 << i) & c->tags); i++);
+		if (i < ntags) {
 			const Arg a = {.ui = 1 << i};
 			selmon = c->mon;
 			view(&a);
@@ -514,7 +543,7 @@ createmon(void)
 	m->pertag = ecalloc(1, sizeof(Pertag));
 	m->pertag->curtag = m->pertag->prevtag = 1;
 
-	for (i = 0; i <= LENGTH(tags); i++) {
+	for (i = 0; i <= MAXTAGS; i++) {
 		m->pertag->nmasters[i] = m->nmaster;
 		m->pertag->mfacts[i] = m->mfact;
 
@@ -1616,8 +1645,13 @@ setcurrentdesktop(void){
 	XChangeProperty(dpy, root, netatom[NetCurrentDesktop], XA_CARDINAL, 32, PropModeReplace, (unsigned char *)data, 1);
 }
 void setdesktopnames(void){
+	char *names[MAXTAGS];
 	XTextProperty text;
-	Xutf8TextListToTextProperty(dpy, (char **)tags, TAGSLENGTH, XUTF8StringStyle, &text);
+	unsigned int i;
+
+	for (i = 0; i < ntags; i++)
+		names[i] = tags[i].title;
+	Xutf8TextListToTextProperty(dpy, names, ntags, XUTF8StringStyle, &text);
 	XSetTextProperty(dpy, root, &text, netatom[NetDesktopNames]);
 }
 
@@ -1659,7 +1693,7 @@ sendevent(Window w, Atom proto, int mask, long d0, long d1, long d2, long d3, lo
 
 void
 setnumdesktops(void){
-	long data[] = { TAGSLENGTH };
+	long data[] = { ntags };
 	XChangeProperty(dpy, root, netatom[NetNumberOfDesktops], XA_CARDINAL, 32, PropModeReplace, (unsigned char *)data, 1);
 }
 
@@ -1712,6 +1746,9 @@ setup(void)
 
 	// if (!drw_fontset_create(drw, fonts, LENGTH(fonts)))
 	// 	die("no fonts could be loaded.");
+	if (!ntags)
+		for (i = 0; i < LENGTH(defaulttags); i++)
+			addtag(defaulttags[i], defaulttags[i]);
 	updategeom();
 
 	/* init atoms */
@@ -1927,6 +1964,17 @@ tag(const Arg *arg)
 	}
 }
 
+int
+tagindex(const char *id)
+{
+	unsigned int i;
+
+	for (i = 0; i < ntags; i++)
+		if (!strcmp(tags[i].id, id))
+			return i;
+	return -1;
+}
+
 void
 tagmon(const Arg *arg)
 {
@@ -2107,7 +2155,7 @@ unmanage(Client *c, int destroyed)
 	Monitor *m = c->mon;
 	XWindowChanges wc;
 
-	for (i = 0; i < LENGTH(tags) + 1; i++)
+	for (i = 0; i <= MAXTAGS; i++)
 		if (c->mon->pertag->sel[i] == c)
 			c->mon->pertag->sel[i] = NULL;
 
@@ -2443,6 +2491,8 @@ view(const Arg *arg)
 	int i;
 	unsigned int tmptag;
 
+	if (arg->ui && !(arg->ui & TAGMASK))
+		return;
 	if ((arg->ui & TAGMASK) == selmon->tagset[selmon->seltags])
 		return;
 	selmon->seltags ^= 1; /* toggle sel tagset */
@@ -2474,6 +2524,15 @@ view(const Arg *arg)
 	focus(selmon->pertag->sel[selmon->pertag->curtag]);
 	arrange(selmon);
 	updatecurrentdesktop();
+}
+
+void
+viewtag(const Arg *arg)
+{
+	int i;
+
+	if (selmon && (i = tagindex(arg->v)) >= 0)
+		view(&(Arg){ .ui = 1 << i });
 }
 
 Client *

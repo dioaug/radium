@@ -15,8 +15,8 @@
 #define MOUSEMASK               (BUTTONMASK|PointerMotionMask)
 #define WIDTH(X)                ((X)->w + 2 * (X)->bw)
 #define HEIGHT(X)               ((X)->h + 2 * (X)->bw)
-#define TAGMASK                 ((1 << LENGTH(tags)) - 1)
-#define TAGSLENGTH              (LENGTH(tags))
+#define MAXTAGS                 31
+#define TAGMASK                 ((1u << ntags) - 1)
 #define OPAQUE                  0xffU
 
 /* enums */
@@ -110,6 +110,11 @@ typedef struct {
 	int isfloating;
 	int monitor;
 } Rule;
+
+typedef struct {
+	char *id;
+	char *title;
+} Tag;
 
 /* function declarations */
 void applyrules(Client *c);
@@ -214,6 +219,10 @@ void tagmon(const Arg *arg);
 void quit(const Arg *arg);
 void toggletag(const Arg *arg);
 void toggleview(const Arg *arg);
+void viewtag(const Arg *arg);
+int addtag(const char *id, const char *title);
+void cleartags(void);
+int tagindex(const char *id);
 void movemouse(const Arg *arg);
 void resizemouse(const Arg *arg);
 
@@ -239,6 +248,9 @@ extern Drw *drw;
 extern Monitor *mons, *selmon;
 
 extern Atom netatom[NetLast];
+
+extern Tag tags[MAXTAGS];
+extern unsigned int ntags;
 
 
 

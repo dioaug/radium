@@ -16,6 +16,7 @@ typedef struct {
 
 extern Bar ui_bar;
 
+void ui_bar_setmodules(Module *modules[ModuleGroupLast]);
 void ui_bar_setup(void);
 void ui_bar_cleanup(void);
 int ui_bar_runupdateintervals(void);

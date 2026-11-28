@@ -1,6 +1,7 @@
 ---@meta radium
 
 ---@class radium
+---@field bar radium.bar
 local radium = {}
 
 ---Runs when Radium starts, in the order they were given. If an error

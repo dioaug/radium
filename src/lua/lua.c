@@ -34,6 +34,20 @@ call(lua_State *L)
 	lua_settop(L, base - 1);
 }
 
+const char *
+rlua_where(lua_State *L)
+{
+	lua_Debug ar;
+	const char *file;
+
+	if (!lua_getstack(L, 1, &ar) || !lua_getinfo(L, "Sl", &ar) || ar.currentline <= 0) {
+		lua_pushnil(L);
+		return NULL;
+	}
+	file = strrchr(ar.short_src, '/');
+	return lua_pushfstring(L, "%s:%d", file ? file + 1 : ar.short_src, ar.currentline);
+}
+
 void
 rlua_init(const char *config)
 {

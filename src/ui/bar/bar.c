@@ -1,5 +1,4 @@
 #include <math.h>
-#include <stdlib.h>
 #include <stdbool.h>
 #include <time.h>
 #include "bar.h"
@@ -114,7 +113,7 @@ ui_bar_draw(Monitor *m)
 	Vec2 pos;
 	int height = 0, resized, moved = 0;
 
-	if (!m->showbar || ui_bar_updating)
+	if (!m->showbar || !m->barwin || ui_bar_updating)
 		return;
 
 	ui_bar_updating = true;
@@ -169,21 +168,51 @@ ui_bar_drawall(void)
 		ui_bar_draw(m);
 }
 
+static void
+ui_bar_freemodules(Module *modules)
+{
+	for (int i = 0; i < dynarray_length(modules); i++)
+		ui_bar_modules_free(&modules[i]);
+	dynarray_destroy(modules);
+}
+
+void
+ui_bar_setmodules(Module *modules[ModuleGroupLast])
+{
+	Module errors = ui_bar_modules_errors();
+	Module *right = dynarray_create(Module);
+
+	dynarray_push(right, errors);
+	for (int i = 0; i < dynarray_length(modules[ModuleGroupRight]); i++)
+		dynarray_push(right, modules[ModuleGroupRight][i]);
+	dynarray_destroy(modules[ModuleGroupRight]);
+	modules[ModuleGroupRight] = right;
+	for (int g = 0; g < LENGTH(ui_bar_modulegroups); g++) {
+		if (ui_bar_modulegroups[g].modules)
+			ui_bar_freemodules(ui_bar_modulegroups[g].modules);
+		ui_bar_modulegroups[g].modules = modules[g];
+	}
+	ui_bar_press.win = None;
+	ui_bar_drawall();
+}
+
 void
 ui_bar_setup(void)
 {
+	Module *modules[ModuleGroupLast];
+
 	ui_bar_modules_setup(ui_bar_modulegroups);
+	if (ui_bar_modulegroups[ModuleGroupLeft].modules)
+		return;
+	ui_bar_modules_fallback(modules);
+	ui_bar_setmodules(modules);
 }
 
 void
 ui_bar_cleanup(void)
 {
-	for (int i = 0; i < LENGTH(ui_bar_modulegroups); i++) {
-		for (int z = 0; z < dynarray_length(ui_bar_modulegroups[i].modules); z++)
-			free(ui_bar_modulegroups[i].modules[z].children.content);
-
-		dynarray_destroy(ui_bar_modulegroups[i].modules);
-	}
+	for (int i = 0; i < LENGTH(ui_bar_modulegroups); i++)
+		ui_bar_freemodules(ui_bar_modulegroups[i].modules);
 }
 
 static double

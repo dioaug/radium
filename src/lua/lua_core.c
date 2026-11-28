@@ -6,6 +6,7 @@
 #include "../draw.h"
 #include "../ui/errors.h"
 #include "lua.h"
+#include "lua_bar.h"
 #include "lua_core.h"
 
 static int
@@ -23,18 +24,6 @@ radium_onstartup(lua_State *L)
 	return 0;
 }
 
-static const char *
-where(lua_State *L)
-{
-	lua_Debug ar;
-	const char *file;
-
-	if (!lua_getstack(L, 1, &ar) || !lua_getinfo(L, "Sl", &ar) || ar.currentline <= 0)
-		return NULL;
-	file = strrchr(ar.short_src, '/');
-	return lua_pushfstring(L, "%s:%d", file ? file + 1 : ar.short_src, ar.currentline);
-}
-
 static int
 radium_loadfonts(lua_State *L)
 {
@@ -43,7 +32,7 @@ radium_loadfonts(lua_State *L)
 
 	for (i = 1; i <= n; i++)
 		luaL_checkstring(L, i);
-	at = where(L);
+	at = rlua_where(L);
 	for (i = 1; i <= n; i++) {
 		if (lua_tostring(L, i)[0] == '/')
 			lua_pushvalue(L, i);
@@ -59,6 +48,16 @@ radium_loadfonts(lua_State *L)
 	return 0;
 }
 
+static int
+radium_newindex(lua_State *L)
+{
+	if (lua_type(L, 2) == LUA_TSTRING && !strcmp(lua_tostring(L, 2), "bar"))
+		rlua_bar_set(L, 3);
+	else
+		lua_rawset(L, 1);
+	return 0;
+}
+
 int
 luaopen_radium(lua_State *L)
 {
@@ -69,5 +68,13 @@ luaopen_radium(lua_State *L)
 	};
 
 	luaL_newlib(L, funcs);
+	lua_createtable(L, 0, 2);
+	lua_createtable(L, 0, 1);
+	luaL_requiref(L, "radium.bar", luaopen_radium_bar, 0);
+	lua_setfield(L, -2, "bar");
+	lua_setfield(L, -2, "__index");
+	lua_pushcfunction(L, radium_newindex);
+	lua_setfield(L, -2, "__newindex");
+	lua_setmetatable(L, -2);
 	return 1;
 }

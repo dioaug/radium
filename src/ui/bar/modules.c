@@ -4,7 +4,6 @@
 #include <time.h>
 #include "modules.h"
 #include "systray.h"
-#include "../../config.h"
 #include "../../util.h"
 #include "../../draw.h"
 #include "../errors.h"
@@ -20,6 +19,10 @@ static const float ui_bar_modules_boxradius = 6;
 static const Clay_Color ui_bar_modules_boxbg = {0.1, 0.1, 0.1, 0.4};
 static const Clay_Color ui_bar_modules_boxbd = {0.2, 0.2, 0.2, 1.0};
 
+typedef struct {
+	bool hidevacant;
+} TagsConfig;
+
 /* makes the open element take clicks for mod, if mod handles any, with
  * child as the clicked child's index (-1 for the module's own box) */
 static void
@@ -30,35 +33,34 @@ ui_bar_modules_clickable(Module *mod, int child)
 }
 
 static void
-ui_bar_modules_layoutrect(struct Module *mod, Monitor *m, bool updatecontent)
-{
-	CLAY_AUTO_ID(clay_style(&mod->style, 0)) {
-		CLAY_AUTO_ID(clay_style(&mod->children.style, 0)) {}
-	}
-}
-
-static void
 ui_bar_modules_layouttags(struct Module *mod, Monitor *m, bool updatecontent)
 {
-	unsigned int occ = 0;
+	TagsConfig *cfg = mod->config;
+	unsigned int occ = 0, sel = m->tagset[m->seltags], shown = TAGMASK;
 	Client *c;
 
 	for (c = m->clients; c; c = c->next)
 		occ |= c->tags;
+	if (cfg->hidevacant)
+		shown &= occ | sel;
+	if (!shown)
+		return;
 
 	CLAY_AUTO_ID(clay_style(&mod->style, 0)) {
 		ui_bar_modules_clickable(mod, -1);
-		for (int i = 0; i < LENGTH(tags); i++) {
+		for (int i = 0; i < ntags; i++) {
 			int states = 0;
 
+			if (!(shown & 1 << i))
+				continue;
 			if (!(occ & 1 << i))
 				states |= ClaySubdued;
-			if (m->tagset[m->seltags] & 1 << i)
+			if (sel & 1 << i)
 				states |= ClaySelected;
 
-			CLAY(CLAY_IDI("tag", i), clay_style(&mod->children.style, states)) {
+			CLAY(CLAY_IDI_LOCAL("tag", i), clay_style(&mod->children.style, states)) {
 				ui_bar_modules_clickable(mod, i);
-				CLAY_TEXT(clay_string(tags[i]), clay_text_style(&mod->children.style, ui_bar_modules_text, states));
+				CLAY_TEXT(clay_string(tags[i].title), clay_text_style(&mod->children.style, ui_bar_modules_text, states));
 			}
 		}
 	}
@@ -149,30 +151,17 @@ ui_bar_modules_clickerrors(struct Module *mod, Monitor *m, int child, unsigned i
 		ui_errors_toggle(m);
 }
 
-void
-ui_bar_modules_setup(ModuleGroup *groups)
+Module
+ui_bar_modules_tags(bool hidevacant)
 {
-	for (int i = 0; i < ModuleGroupLast; i++) {
-		groups[i] = (ModuleGroup){
-			.modules = dynarray_create(Module),
-			.style = {
-				.layout = {
-					.padding = {0, 0, 0, 0},
-					.childGap = 4,
-					.childAlignment = { .y = CLAY_ALIGN_Y_CENTER },
-				},
-				.base = {
-					.backgroundColor = ui_bar_modules_boxbg,
-					.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-					.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(0) },
-				},
-			},
-		};
-	}
+	TagsConfig *cfg = ecalloc(1, sizeof(*cfg));
 
-	Module module_tags = (Module){
+	cfg->hidevacant = hidevacant;
+
+	return (Module){
 		.layoutfunc = ui_bar_modules_layouttags,
 		.clickfunc = ui_bar_modules_clicktags,
+		.config = cfg,
 		.updateinterval = 0,
 		.children = {
 			// .elements = boxtest,
@@ -217,19 +206,35 @@ ui_bar_modules_setup(ModuleGroup *groups)
 			},
 		}
 	};
+}
 
-	Module module_rect = (Module){
-		.layoutfunc = ui_bar_modules_layoutrect,
+Module
+ui_bar_modules_errors(void)
+{
+	return (Module){
+		.layoutfunc = ui_bar_modules_layouterrors,
+		.clickfunc = ui_bar_modules_clickerrors,
 		.updateinterval = 0,
 		.children = {
-			// .elements = boxtest,
-			// .num_elements = LENGTH(boxtest),
+			.content = (char *)malloc(sizeof(char) * 100),
 			.style = {
-				.layout = { .sizing = { CLAY_SIZING_FIXED(16), CLAY_SIZING_FIXED(16) } },
+				.layout = {
+					.padding = { .left = 8, .right = 8, .top = 3, .bottom = 3 },
+					.childGap = 0,
+					.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
+				},
 				.base = {
-					.backgroundColor = ui_bar_modules_boxbg,
 					.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-					.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(1) },
+					.backgroundColor = {1.0, 0.251, 0.439, 0.1},
+					.textColor = {1.0, 0.251, 0.439, 1.0},
+				},
+				.selected = {
+					.backgroundColor = {1.0, 0.251, 0.439, 1.0},
+					.textColor = {0.0, 0.0, 0.0, 0.4},
+				},
+				.hover = {
+					.backgroundColor = {1.0, 0.251, 0.439, 1.0},
+					.textColor = {0.0, 0.0, 0.0, 0.4},
 				},
 			},
 		},
@@ -246,6 +251,41 @@ ui_bar_modules_setup(ModuleGroup *groups)
 			},
 		}
 	};
+}
+
+void
+ui_bar_modules_free(Module *mod)
+{
+	free(mod->children.content);
+	free(mod->config);
+}
+
+void
+ui_bar_modules_setup(ModuleGroup *groups)
+{
+	for (int i = 0; i < ModuleGroupLast; i++) {
+		groups[i].style = (Style){
+			.layout = {
+				.padding = {0, 0, 0, 0},
+				.childGap = 4,
+				.childAlignment = { .y = CLAY_ALIGN_Y_CENTER },
+			},
+			.base = {
+				.backgroundColor = ui_bar_modules_boxbg,
+				.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
+				.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(0) },
+			},
+		};
+	}
+}
+
+void
+ui_bar_modules_fallback(Module *modules[ModuleGroupLast])
+{
+	for (int i = 0; i < ModuleGroupLast; i++)
+		modules[i] = dynarray_create(Module);
+
+	Module module_tags = ui_bar_modules_tags(false);
 
 	Module module_wintitle = (Module){
 		.layoutfunc = ui_bar_modules_layoutwintitle,
@@ -319,47 +359,6 @@ ui_bar_modules_setup(ModuleGroup *groups)
 	};
 	snprintf(module_time.children.content, 100, "0");
 
-	Module module_errors = (Module){
-		.layoutfunc = ui_bar_modules_layouterrors,
-		.clickfunc = ui_bar_modules_clickerrors,
-		.updateinterval = 0,
-		.children = {
-			.content = (char *)malloc(sizeof(char) * 100),
-			.style = {
-				.layout = {
-					.padding = { .left = 8, .right = 8, .top = 3, .bottom = 3 },
-					.childGap = 0,
-					.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-				},
-				.base = {
-					.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-					.backgroundColor = {1.0, 0.251, 0.439, 0.1},
-					.textColor = {1.0, 0.251, 0.439, 1.0},
-				},
-				.selected = {
-					.backgroundColor = {1.0, 0.251, 0.439, 1.0},
-					.textColor = {0.0, 0.0, 0.0, 0.4},
-				},
-				.hover = {
-					.backgroundColor = {1.0, 0.251, 0.439, 1.0},
-					.textColor = {0.0, 0.0, 0.0, 0.4},
-				},
-			},
-		},
-		.style = {
-			.layout = {
-				.padding = {0, 0, 0, 0},
-				.childGap = 2,
-				.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-			},
-			.base = {
-				.backgroundColor = ui_bar_modules_boxbg,
-				.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-				.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(0) },
-			},
-		}
-	};
-
 	Module module_systray = (Module){
 		.layoutfunc = ui_bar_modules_layoutsystray,
 		.monitormode = ModuleMonitorModeMain,
@@ -380,13 +379,13 @@ ui_bar_modules_setup(ModuleGroup *groups)
 			},
 		}
 	};
+	showsystray = 1;
 	systrayiconsize = module_systray.children.style.layout.sizing.height.size.minMax.max;
 	systrayspacing = module_systray.style.layout.childGap;
 	systraymonitormode = module_systray.monitormode;
 
-	dynarray_push(groups[ModuleGroupLeft].modules, module_tags);
-	dynarray_push(groups[ModuleGroupCenter].modules, module_wintitle);
-	dynarray_push(groups[ModuleGroupRight].modules, module_errors);
-	dynarray_push(groups[ModuleGroupRight].modules, module_systray);
-	dynarray_push(groups[ModuleGroupRight].modules, module_time);
+	dynarray_push(modules[ModuleGroupLeft], module_tags);
+	dynarray_push(modules[ModuleGroupCenter], module_wintitle);
+	dynarray_push(modules[ModuleGroupRight], module_systray);
+	dynarray_push(modules[ModuleGroupRight], module_time);
 }

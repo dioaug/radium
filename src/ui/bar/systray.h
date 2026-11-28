@@ -8,6 +8,7 @@
 enum { Manager, Xembed, XembedInfo, XLast }; /* Xembed atoms */
 
 extern Atom xatom[XLast];
+extern int showsystray;
 extern Vec2 systraypos;
 extern unsigned int systrayiconsize;
 extern unsigned int systrayspacing;
