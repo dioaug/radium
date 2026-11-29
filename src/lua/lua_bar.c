@@ -164,6 +164,16 @@ bar_switchtag(lua_State *L)
 }
 
 static int
+bar_toggletag(lua_State *L)
+{
+	int i = tagindex(luaL_checkstring(L, 1));
+
+	if (selmon && i >= 0)
+		toggleview(&(Arg){ .ui = 1 << i });
+	return 0;
+}
+
+static int
 isplaced(Module *groups[], int last, ModLayoutFunc layoutfunc)
 {
 	size_t i;
@@ -239,6 +249,7 @@ luaopen_radium_bar(lua_State *L)
 {
 	static const luaL_Reg funcs[] = {
 		{ "switchtag", bar_switchtag },
+		{ "toggletag", bar_toggletag },
 		{ NULL, NULL }
 	};
 	static const luaL_Reg modules[] = {

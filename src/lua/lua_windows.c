@@ -47,6 +47,26 @@ selected_kill(lua_State *L)
 	return 0;
 }
 
+static int
+selected_movetotag(lua_State *L)
+{
+	int i = tagindex(luaL_checkstring(L, 1));
+
+	if (selmon && i >= 0)
+		tag(&(Arg){ .ui = 1 << i });
+	return 0;
+}
+
+static int
+selected_toggletag(lua_State *L)
+{
+	int i = tagindex(luaL_checkstring(L, 1));
+
+	if (selmon && i >= 0)
+		toggletag(&(Arg){ .ui = 1 << i });
+	return 0;
+}
+
 int
 luaopen_radium_windows(lua_State *L)
 {
@@ -54,6 +74,8 @@ luaopen_radium_windows(lua_State *L)
 		{ "focusdir", selected_focusdir },
 		{ "placedir", selected_placedir },
 		{ "kill", selected_kill },
+		{ "movetotag", selected_movetotag },
+		{ "toggletag", selected_toggletag },
 		{ NULL, NULL }
 	};
 

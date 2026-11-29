@@ -16,13 +16,22 @@
 ---@field modules radium.bar.modules
 local bar = {}
 
----switches to always tag with that id, and does nothing if the tag doesn't exists.
+---switches to a tag with that id, and does nothing if the tag doesn't exists.
 ---
 ---```lua
 ---radium.bar.switchtag("tag1")
 ---```
 ---@param id string
 function bar.switchtag(id) end
+
+---Shows the tag with that id next to the tags already shown, or hides it if it's shown.
+---The last shown tag can't be hidden. Does nothing if the tag doesn't exist.
+---
+---```lua
+---{ { "mod4", "control" }, "1", function() radium.bar.toggletag("1") end }
+---```
+---@param id string
+function bar.toggletag(id) end
 
 ---@class radium.bar.modules
 ---@field left? radium.bar.module[]

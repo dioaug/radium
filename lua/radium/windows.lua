@@ -37,4 +37,22 @@ function selected.placedir(direction) end
 ---```
 function selected.kill() end
 
+---Moves the selected window to the tag with that id, taking it off the tags it was on.
+---Does nothing if the tag doesn't exist.
+---
+---```lua
+---{ { "mod4", "shift" }, "1", function() radium.windows.selected.movetotag("1") end }
+---```
+---@param id string
+function selected.movetotag(id) end
+
+---Puts the selected window on the tag with that id too, or takes it off that tag if it's
+---already on it. A window's last tag can't be taken off. Does nothing if the tag doesn't exist.
+---
+---```lua
+---{ { "mod4", "control", "shift" }, "1", function() radium.windows.selected.toggletag("1") end }
+---```
+---@param id string
+function selected.toggletag(id) end
+
 return windows
