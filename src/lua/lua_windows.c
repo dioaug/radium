@@ -20,9 +20,9 @@ direction(lua_State *L)
 }
 
 static int
-selected_focusdir(lua_State *L)
+runfocusdir(lua_State *L)
 {
-	int dir = direction(L);
+	int dir = lua_tointeger(L, lua_upvalueindex(1));
 
 	if (selmon && dir >= 0)
 		focusdir(&(Arg){ .i = dir });
@@ -30,13 +30,44 @@ selected_focusdir(lua_State *L)
 }
 
 static int
-selected_placedir(lua_State *L)
+runplacedir(lua_State *L)
 {
-	int dir = direction(L);
+	int dir = lua_tointeger(L, lua_upvalueindex(1));
 
 	if (selmon && dir >= 0)
 		placedir(&(Arg){ .i = dir });
 	return 0;
+}
+
+static int
+runkill(lua_State *L)
+{
+	if (selmon)
+		killclient(&(Arg){0});
+	return 0;
+}
+
+static int
+selected_focusdir(lua_State *L)
+{
+	lua_pushinteger(L, direction(L));
+	lua_pushcclosure(L, runfocusdir, 1);
+	return 1;
+}
+
+static int
+selected_placedir(lua_State *L)
+{
+	lua_pushinteger(L, direction(L));
+	lua_pushcclosure(L, runplacedir, 1);
+	return 1;
+}
+
+static int
+selected_kill(lua_State *L)
+{
+	lua_pushcfunction(L, runkill);
+	return 1;
 }
 
 int
@@ -45,6 +76,7 @@ luaopen_radium_windows(lua_State *L)
 	static const luaL_Reg selected[] = {
 		{ "focusdir", selected_focusdir },
 		{ "placedir", selected_placedir },
+		{ "kill", selected_kill },
 		{ NULL, NULL }
 	};
 

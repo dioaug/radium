@@ -4,7 +4,9 @@
 ---@field selected radium.windows.selected
 local windows = {}
 
----The selected window, the one with focus.
+---The selected window, the one with focus. Its functions return a function that does the
+---action, to be given to a keybind or something else.
+---```
 ---@class radium.windows.selected
 local selected = {}
 
@@ -16,18 +18,31 @@ local selected = {}
 ---the next one. Does nothing if the direction isn't valid.
 ---
 ---```lua
----radium.windows.selected.focusdir("left")
+---{ { "mod4" }, "h", radium.windows.selected.focusdir("left") }
 ---```
 ---@param direction radium.direction
+---@return fun()
+---@nodiscard
 function selected.focusdir(direction) end
 
 ---Swaps the selected window with the closest one in that direction, wrapping around the
 ---monitor's edges. Does nothing for a floating window or if the direction isn't valid.
 ---
 ---```lua
----radium.windows.selected.placedir("left")
+---{ { "mod4", "shift" }, "h", radium.windows.selected.placedir("left") }
 ---```
 ---@param direction radium.direction
+---@return fun()
+---@nodiscard
 function selected.placedir(direction) end
+
+---Closes the selected window. A window that can't be asked to close is killed instead.
+---
+---```lua
+---{ { "mod4", "shift" }, "q", radium.windows.selected.kill() }
+---```
+---@return fun()
+---@nodiscard
+function selected.kill() end
 
 return windows
