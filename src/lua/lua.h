@@ -11,5 +11,8 @@
 void rlua_init(const char *config); /* NULL for ~/.config/radium/init.lua */
 void rlua_startup(void);
 void rlua_keybind(const Arg *arg);
+void rlua_callref(int ref);
+char *rlua_calltext(int ref);
+void rlua_unref(int ref);
 void rlua_cleanup(void);
 const char *rlua_where(lua_State *L);

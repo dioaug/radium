@@ -1,4 +1,5 @@
 /* See LICENSE file for copyright and license details. */
+#include <stdlib.h>
 #include <lua.h>
 #include <lauxlib.h>
 
@@ -9,6 +10,11 @@
 #include "lua_bar.h"
 
 #define MODULE "radium.bar.module"
+
+typedef struct {
+	int content;
+	int onclick;
+} CustomConfig;
 
 static int
 module_gc(lua_State *L)
@@ -76,6 +82,77 @@ modules_wintitle(lua_State *L)
 
 	*mod = ui_bar_modules_wintitle();
 	luaL_setmetatable(L, MODULE);
+	return 1;
+}
+
+static char *
+custom_update(Module *mod)
+{
+	return rlua_calltext(((CustomConfig *)mod->config)->content);
+}
+
+static void
+custom_click(Module *mod, Monitor *m, int child, unsigned int button, unsigned int state)
+{
+	if (button == Button1)
+		rlua_callref(((CustomConfig *)mod->config)->onclick);
+}
+
+static void
+custom_free(Module *mod)
+{
+	CustomConfig *cfg = mod->config;
+
+	rlua_unref(cfg->content);
+	rlua_unref(cfg->onclick);
+}
+
+static int
+modules_custom(lua_State *L)
+{
+	CustomConfig *cfg = NULL;
+	Module *mod;
+	char *text = NULL;
+	int contenttype;
+
+	luaL_checktype(L, 1, LUA_TTABLE);
+	lua_settop(L, 1);
+	contenttype = lua_geti(L, 1, 1);
+	luaL_argcheck(L, contenttype == LUA_TSTRING || contenttype == LUA_TFUNCTION, 1, "the content must be a string or a function");
+	lua_getfield(L, 1, "config");
+	luaL_argcheck(L, lua_isnil(L, 3) || lua_istable(L, 3), 1, "config must be a table");
+	if (lua_istable(L, 3)) {
+		lua_getfield(L, 3, "updateinterval");
+		lua_getfield(L, 3, "onclick");
+	} else
+		lua_settop(L, 5);
+	luaL_argcheck(L, lua_isnil(L, 4) || lua_type(L, 4) == LUA_TNUMBER, 1, "config.updateinterval must be a number");
+	luaL_argcheck(L, lua_isnil(L, 5) || lua_isfunction(L, 5), 1, "config.onclick must be a function");
+	if (contenttype == LUA_TFUNCTION || lua_isfunction(L, 5)) {
+		cfg = ecalloc(1, sizeof(*cfg));
+		cfg->content = cfg->onclick = LUA_NOREF;
+		if (contenttype == LUA_TFUNCTION) {
+			lua_pushvalue(L, 2);
+			cfg->content = luaL_ref(L, LUA_REGISTRYINDEX);
+			text = rlua_calltext(cfg->content);
+		}
+		if (lua_isfunction(L, 5)) {
+			lua_pushvalue(L, 5);
+			cfg->onclick = luaL_ref(L, LUA_REGISTRYINDEX);
+		}
+	}
+	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
+	*mod = ui_bar_modules_custom(contenttype == LUA_TSTRING ? lua_tostring(L, 2) : text ? text : "", lua_tonumber(L, 4));
+	free(text);
+	luaL_setmetatable(L, MODULE);
+	if (cfg) {
+		mod->config = cfg;
+		mod->freefunc = custom_free;
+		if (cfg->content != LUA_NOREF)
+			mod->updatefunc = custom_update;
+		if (cfg->onclick != LUA_NOREF)
+			mod->clickfunc = custom_click;
+	}
 	return 1;
 }
 
@@ -167,6 +244,7 @@ luaopen_radium_bar(lua_State *L)
 	static const luaL_Reg modules[] = {
 		{ "tags", modules_tags },
 		{ "wintitle", modules_wintitle },
+		{ "custom", modules_custom },
 		{ NULL, NULL }
 	};
 

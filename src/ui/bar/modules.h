@@ -15,6 +15,8 @@ typedef void (*ModLayoutFunc)(struct Module *mod, Monitor *m, bool updatecontent
  * or -1 for the module's own box around its children. button and state
  * are the X event's button and modifiers. */
 typedef void (*ModClickFunc)(struct Module *mod, Monitor *m, int child, unsigned int button, unsigned int state);
+typedef char *(*ModUpdateFunc)(struct Module *mod);
+typedef void (*ModFreeFunc)(struct Module *mod);
 
 /* Groups, modules and children are styled with a Style (see draw.h):
  * a Clay layout and a base state style, with state styles that go over
@@ -34,6 +36,8 @@ typedef struct {
 typedef struct Module {
 	ModLayoutFunc layoutfunc;
 	ModClickFunc clickfunc; /* NULL if it takes no clicks */
+	ModUpdateFunc updatefunc;
+	ModFreeFunc freefunc;
 	ModuleChildren children;
 	int monitormode;
 	bool drawonce;
@@ -65,6 +69,7 @@ enum ModuleMonitorMode {
 Module ui_bar_modules_tags(bool hidevacant);
 Module ui_bar_modules_errors(void);
 Module ui_bar_modules_wintitle(void);
+Module ui_bar_modules_custom(const char *text, double updateinterval);
 void ui_bar_modules_free(Module *mod);
 void ui_bar_modules_setup(ModuleGroup *groups);
 void ui_bar_modules_fallback(Module *modules[ModuleGroupLast]);

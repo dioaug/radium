@@ -110,6 +110,35 @@ rlua_keybind(const Arg *arg)
 }
 
 void
+rlua_callref(int ref)
+{
+	lua_rawgeti(state, LUA_REGISTRYINDEX, ref);
+	call(state);
+}
+
+char *
+rlua_calltext(int ref)
+{
+	char *text = NULL;
+	int base = lua_gettop(state);
+
+	lua_pushcfunction(state, msghandler);
+	lua_rawgeti(state, LUA_REGISTRYINDEX, ref);
+	if (lua_pcall(state, 0, 1, base + 1) != LUA_OK)
+		fprintf(stderr, "radium: %s\n", lua_tostring(state, -1));
+	else
+		text = strdup(lua_isstring(state, -1) ? lua_tostring(state, -1) : "");
+	lua_settop(state, base);
+	return text;
+}
+
+void
+rlua_unref(int ref)
+{
+	luaL_unref(state, LUA_REGISTRYINDEX, ref);
+}
+
+void
 rlua_cleanup(void)
 {
 	lua_close(state);

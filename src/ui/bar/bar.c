@@ -1,5 +1,6 @@
 #include <math.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <time.h>
 #include "bar.h"
 #include "systray.h"
@@ -16,6 +17,7 @@ static struct {
 	unsigned int button, state;
 } ui_bar_press;
 static bool ui_bar_updating;
+static unsigned int ui_bar_generation;
 
 Bar ui_bar = {
 	.dimensions = {0,1},
@@ -192,6 +194,7 @@ ui_bar_setmodules(Module *modules[ModuleGroupLast])
 			ui_bar_freemodules(ui_bar_modulegroups[g].modules);
 		ui_bar_modulegroups[g].modules = modules[g];
 	}
+	ui_bar_generation++;
 	ui_bar_press.win = None;
 	ui_bar_drawall();
 }
@@ -228,9 +231,11 @@ int
 ui_bar_runupdateintervals(void)
 {
 	double now = ui_bar_now(), next = -1;
+	unsigned int generation = ui_bar_generation;
 	int all = 0, onsel = 0, onmain = 0;
 	Monitor *on;
 	Module *mod;
+	char *content;
 
 	for (int g = 0; g < LENGTH(ui_bar_modulegroups); g++) {
 		for (int i = 0; i < dynarray_length(ui_bar_modulegroups[g].modules); i++) {
@@ -240,6 +245,17 @@ ui_bar_runupdateintervals(void)
 			if (mod->nextupdate <= now) {
 				mod->updatecontent = true;
 				mod->nextupdate = now + mod->updateinterval;
+				if (mod->updatefunc) {
+					content = mod->updatefunc(mod);
+					if (generation != ui_bar_generation) {
+						free(content);
+						return 0;
+					}
+					if (content) {
+						free(mod->children.content);
+						mod->children.content = content;
+					}
+				}
 				on = ui_bar_modulemon(mod->monitormode);
 				all |= !on;
 				onsel |= on == selmon;

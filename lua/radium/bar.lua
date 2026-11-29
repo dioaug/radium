@@ -68,4 +68,25 @@ function modules.tags(args) end
 ---@return radium.bar.module
 function modules.wintitle() end
 
+---@class radium.bar.customconfig
+---@field updateinterval? number Seconds between the module's updates
+---@field onclick? fun() Runs when the module is left-clicked
+
+---@class radium.bar.customargs
+---@field [1] string|fun(): any A string to be used as the content, or a function that returns it
+---@field config? radium.bar.customconfig
+
+---Shows a text, and can run a function when it's clicked. The module is hidden while the text is
+---empty, or when the function returns something that isn't text.
+---
+---```lua
+---radium.bar.modules.custom({ function() return os.date("%H:%M:%S") end, config = {
+---    updateinterval = 1,
+---    onclick = function() print("clicked") end,
+---} })
+---```
+---@param args radium.bar.customargs
+---@return radium.bar.module
+function modules.custom(args) end
+
 return bar
