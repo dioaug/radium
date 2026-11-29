@@ -51,4 +51,7 @@ function radium.on_startup(...) end
 ---@param ... string
 function radium.load_fonts(...) end
 
+---Quits radium. Does nothing while the config is loading.
+function radium.quit() end
+
 return radium

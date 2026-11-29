@@ -51,6 +51,14 @@ radium_loadfonts(lua_State *L)
 }
 
 static int
+radium_quit(lua_State *L)
+{
+	if (mons)
+		quit(&(Arg){0});
+	return 0;
+}
+
+static int
 radium_newindex(lua_State *L)
 {
 	const char *key = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : "";
@@ -70,6 +78,7 @@ luaopen_radium(lua_State *L)
 	static const luaL_Reg funcs[] = {
 		{ "on_startup", radium_onstartup },
 		{ "load_fonts", radium_loadfonts },
+		{ "quit", radium_quit },
 		{ NULL, NULL }
 	};
 
