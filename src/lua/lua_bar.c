@@ -86,6 +86,19 @@ bar_switchtag(lua_State *L)
 	return 0;
 }
 
+static int
+isplaced(Module *groups[], int last, ModLayoutFunc layoutfunc)
+{
+	size_t i;
+	int g;
+
+	for (g = 0; g <= last; g++)
+		for (i = 0; i < dynarray_length(groups[g]); i++)
+			if (groups[g][i].layoutfunc == layoutfunc)
+				return 1;
+	return 0;
+}
+
 void
 rlua_bar_set(lua_State *L, int idx)
 {
@@ -130,6 +143,8 @@ rlua_bar_set(lua_State *L, int idx)
 			mod = lua_touserdata(L, -1);
 			if (!mod->layoutfunc)
 				ui_errors_add(at, "Cannot add the module at **radium.bar.modules.%s[%d]**, it was already added", names[g], i);
+			else if (mod->drawonce && isplaced(groups, g, mod->layoutfunc))
+				ui_errors_add(at, "Cannot add the module at **radium.bar.modules.%s[%d]**, it's a duplicate of a module that can only be drawn once", names[g], i);
 			else {
 				dynarray_push(groups[g], *mod);
 				*mod = (Module){0};

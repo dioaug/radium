@@ -45,8 +45,9 @@ local modules = {}
 ---@field config? radium.bar.tagsconfig
 
 ---Creates radium's tags, in order. They replace the default tags 1 to 9.
----A tag with a missing or invalid id or title isn't created. 
+---A tag with a missing or invalid id or title isn't created.
 ---Tags can only be created by the config, up to 31 of them.
+---The bar draws only one tags module, so a second one is skipped with an error.
 ---
 ---```lua
 ---radium.bar.modules.tags({{

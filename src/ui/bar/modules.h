@@ -36,6 +36,7 @@ typedef struct Module {
 	ModClickFunc clickfunc; /* NULL if it takes no clicks */
 	ModuleChildren children;
 	int monitormode;
+	bool drawonce;
 	double updateinterval;
 	double nextupdate;
 	bool updatecontent;

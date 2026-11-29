@@ -162,6 +162,7 @@ ui_bar_modules_tags(bool hidevacant)
 		.layoutfunc = ui_bar_modules_layouttags,
 		.clickfunc = ui_bar_modules_clicktags,
 		.config = cfg,
+		.drawonce = true,
 		.updateinterval = 0,
 		.children = {
 			// .elements = boxtest,
@@ -214,6 +215,7 @@ ui_bar_modules_errors(void)
 	return (Module){
 		.layoutfunc = ui_bar_modules_layouterrors,
 		.clickfunc = ui_bar_modules_clickerrors,
+		.drawonce = true,
 		.updateinterval = 0,
 		.children = {
 			.content = (char *)malloc(sizeof(char) * 100),
@@ -258,6 +260,7 @@ ui_bar_modules_wintitle(void)
 {
 	return (Module){
 		.layoutfunc = ui_bar_modules_layoutwintitle,
+		.drawonce = true,
 		.updateinterval = 0,
 		.children = {
 			.style = {
@@ -326,6 +329,7 @@ ui_bar_modules_fallback(Module *modules[ModuleGroupLast])
 
 	Module module_time = (Module){
 		.layoutfunc = ui_bar_modules_layouttime,
+		.drawonce = true,
 		.updateinterval = 1,
 		.children = {
 			.content = (char *)malloc(sizeof(char) * 100),
@@ -366,6 +370,7 @@ ui_bar_modules_fallback(Module *modules[ModuleGroupLast])
 	Module module_systray = (Module){
 		.layoutfunc = ui_bar_modules_layoutsystray,
 		.monitormode = ModuleMonitorModeMain,
+		.drawonce = true,
 		.updateinterval = 0,
 		.children = {
 			// .elements = boxtest,
