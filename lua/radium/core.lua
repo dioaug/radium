@@ -3,6 +3,7 @@
 ---@class radium
 ---@field bar radium.bar
 ---@field keybinds radium.keybinds
+---@field windows radium.windows
 local radium = {}
 
 ---@alias radium.keybinds (radium.keybind|radium.key[])[]

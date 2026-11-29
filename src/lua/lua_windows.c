@@ -1,0 +1,55 @@
+/* See LICENSE file for copyright and license details. */
+#include <strings.h>
+#include <lua.h>
+#include <lauxlib.h>
+
+#include "../core.h"
+#include "lua_windows.h"
+
+static int
+direction(lua_State *L)
+{
+	static const char *names[] = { "left", "right", "up", "down" };
+	const char *name = luaL_checkstring(L, 1);
+	unsigned int i;
+
+	for (i = 0; i < LENGTH(names); i++)
+		if (!strcasecmp(name, names[i]))
+			return i;
+	return -1;
+}
+
+static int
+selected_focusdir(lua_State *L)
+{
+	int dir = direction(L);
+
+	if (selmon && dir >= 0)
+		focusdir(&(Arg){ .i = dir });
+	return 0;
+}
+
+static int
+selected_placedir(lua_State *L)
+{
+	int dir = direction(L);
+
+	if (selmon && dir >= 0)
+		placedir(&(Arg){ .i = dir });
+	return 0;
+}
+
+int
+luaopen_radium_windows(lua_State *L)
+{
+	static const luaL_Reg selected[] = {
+		{ "focusdir", selected_focusdir },
+		{ "placedir", selected_placedir },
+		{ NULL, NULL }
+	};
+
+	lua_newtable(L);
+	luaL_newlib(L, selected);
+	lua_setfield(L, -2, "selected");
+	return 1;
+}

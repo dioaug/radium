@@ -9,6 +9,7 @@
 #include "lua_bar.h"
 #include "lua_core.h"
 #include "lua_keybinds.h"
+#include "lua_windows.h"
 
 static int
 radium_onstartup(lua_State *L)
@@ -73,6 +74,8 @@ luaopen_radium(lua_State *L)
 	};
 
 	luaL_newlib(L, funcs);
+	luaL_requiref(L, "radium.windows", luaopen_radium_windows, 0);
+	lua_setfield(L, -2, "windows");
 	lua_createtable(L, 0, 2);
 	lua_createtable(L, 0, 1);
 	luaL_requiref(L, "radium.bar", luaopen_radium_bar, 0);
