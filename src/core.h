@@ -142,6 +142,7 @@ void expose(XEvent *e);
 void focus(Client *c);
 void focusin(XEvent *e);
 Atom getatomprop(Client *c, Atom prop);
+Key *getkeybinds(void);
 int getrootptr(int *x, int *y);
 long getstate(Window w);
 int gettextprop(Window w, Atom atom, char *text, unsigned int size);

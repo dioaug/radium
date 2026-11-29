@@ -7,10 +7,12 @@
 #define STARTUP "radium.startup" /* registry field with the functions given to on_startup() */
 #define CONFIGDIR "radium.configdir"
 #define KEYBINDS "radium.keybinds"
+#define BOUNDKEYBINDS "radium.keybinds.bound"
 
 void rlua_init(const char *config); /* NULL for ~/.config/radium/init.lua */
 void rlua_startup(void);
 void rlua_keybind(const Arg *arg);
+void rlua_boundkeybind(const Arg *arg);
 void rlua_callref(int ref);
 char *rlua_calltext(int ref);
 void rlua_unref(int ref);

@@ -9,6 +9,7 @@
 #include "../util.h"
 #include "lua.h"
 #include "lua_core.h"
+#include "lua_keybinds.h"
 #include "lua_utils.h"
 
 static lua_State *state;
@@ -32,6 +33,7 @@ call(lua_State *L)
 	if (lua_pcall(L, 0, 0, base) != LUA_OK)
 		fprintf(stderr, "radium: %s\n", lua_tostring(L, -1));
 	lua_settop(L, base - 1);
+	rlua_keybinds_check();
 }
 
 const char *
@@ -107,6 +109,16 @@ rlua_keybind(const Arg *arg)
 	lua_rawgeti(state, -1, arg->i);
 	call(state);
 	lua_pop(state, 1);
+}
+
+void
+rlua_boundkeybind(const Arg *arg)
+{
+	lua_getfield(state, LUA_REGISTRYINDEX, BOUNDKEYBINDS);
+	lua_rawgeti(state, -1, arg->i);
+	lua_rawgeti(state, -1, 1);
+	call(state);
+	lua_pop(state, 2);
 }
 
 void

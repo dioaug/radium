@@ -834,6 +834,12 @@ getatomprop(Client *c, Atom prop)
 	return atom;
 }
 
+Key *
+getkeybinds(void)
+{
+	return keybinds;
+}
+
 int
 getrootptr(int *x, int *y)
 {

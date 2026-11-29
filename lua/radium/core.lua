@@ -2,7 +2,7 @@
 
 ---@class radium
 ---@field bar radium.bar
----@field keybinds radium.keybinds
+---@field keybinds radium.keybinds|radium.keybinds.api
 ---@field windows radium.windows
 local radium = {}
 
@@ -10,11 +10,12 @@ local radium = {}
 
 ---@alias radium.modifier "shift"|"control"|"mod1"|"mod2"|"mod3"|"mod4"|"mod5"
 
----Setting `radium.keybinds` replaces radium's default keybinds. A keybind runs its
----function when its key is pressed together with exactly its modifiers. Keys are keysym
----names in lowercase, like `"d"`, `"return"`, `"f1"` or `"xf86audiomute"`. The common
----ones are suggested, and any other keysym name works too. An invalid keybind isn't
----created, and if none is created radium uses its default ones.
+---Setting `radium.keybinds` replaces the list of keybinds set before, and keeps the ones
+---added with `radium.keybinds.bind()`. A keybind runs its function when its key is pressed
+---together with exactly its modifiers.
+---Keys are keysym names in lowercase, like `"d"`, `"return"`, `"f1"` or `"xf86audiomute"`.
+---The common ones are suggested, and any other keysym name works too.
+---An invalid keybind isn't created, and radium uses its default keybinds while it has none.
 ---
 ---```lua
 ---radium.keybinds = {

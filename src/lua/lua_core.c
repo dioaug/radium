@@ -86,9 +86,11 @@ luaopen_radium(lua_State *L)
 	luaL_requiref(L, "radium.windows", luaopen_radium_windows, 0);
 	lua_setfield(L, -2, "windows");
 	lua_createtable(L, 0, 2);
-	lua_createtable(L, 0, 1);
+	lua_createtable(L, 0, 2);
 	luaL_requiref(L, "radium.bar", luaopen_radium_bar, 0);
 	lua_setfield(L, -2, "bar");
+	luaL_requiref(L, "radium.keybinds", luaopen_radium_keybinds, 0);
+	lua_setfield(L, -2, "keybinds");
 	lua_setfield(L, -2, "__index");
 	lua_pushcfunction(L, radium_newindex);
 	lua_setfield(L, -2, "__newindex");
