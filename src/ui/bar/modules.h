@@ -63,6 +63,7 @@ enum ModuleMonitorMode {
 
 Module ui_bar_modules_tags(bool hidevacant);
 Module ui_bar_modules_errors(void);
+Module ui_bar_modules_wintitle(void);
 void ui_bar_modules_free(Module *mod);
 void ui_bar_modules_setup(ModuleGroup *groups);
 void ui_bar_modules_fallback(Module *modules[ModuleGroupLast]);

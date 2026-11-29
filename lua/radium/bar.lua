@@ -58,4 +58,13 @@ local modules = {}
 ---@return radium.bar.module
 function modules.tags(args) end
 
+---Shows the title of each monitor's selected window, and hides itself when the
+---monitor has no selected window or the title is empty.
+---
+---```lua
+---radium.bar.modules.wintitle()
+---```
+---@return radium.bar.module
+function modules.wintitle() end
+
 return bar

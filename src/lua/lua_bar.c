@@ -70,6 +70,16 @@ modules_tags(lua_State *L)
 }
 
 static int
+modules_wintitle(lua_State *L)
+{
+	Module *mod = lua_newuserdatauv(L, sizeof(*mod), 0);
+
+	*mod = ui_bar_modules_wintitle();
+	luaL_setmetatable(L, MODULE);
+	return 1;
+}
+
+static int
 bar_switchtag(lua_State *L)
 {
 	viewtag(&(Arg){ .v = luaL_checkstring(L, 1) });
@@ -141,6 +151,7 @@ luaopen_radium_bar(lua_State *L)
 	};
 	static const luaL_Reg modules[] = {
 		{ "tags", modules_tags },
+		{ "wintitle", modules_wintitle },
 		{ NULL, NULL }
 	};
 

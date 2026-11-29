@@ -253,6 +253,41 @@ ui_bar_modules_errors(void)
 	};
 }
 
+Module
+ui_bar_modules_wintitle(void)
+{
+	return (Module){
+		.layoutfunc = ui_bar_modules_layoutwintitle,
+		.updateinterval = 0,
+		.children = {
+			.style = {
+				.layout = {
+					.padding = { .left = 8, .right = 8, .top = 3, .bottom = 3 },
+					.childGap = 0,
+					.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
+				},
+				.base = {
+					.backgroundColor = ui_bar_modules_boxbg,
+					.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
+					.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(2) },
+				},
+			},
+		},
+		.style = {
+			.layout = {
+				.padding = {0, 0, 0, 0},
+				.childGap = 2,
+				.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
+			},
+			.base = {
+				.backgroundColor = ui_bar_modules_boxbg,
+				.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
+				.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(0) },
+			},
+		}
+	};
+}
+
 void
 ui_bar_modules_free(Module *mod)
 {
@@ -287,38 +322,7 @@ ui_bar_modules_fallback(Module *modules[ModuleGroupLast])
 
 	Module module_tags = ui_bar_modules_tags(false);
 
-	Module module_wintitle = (Module){
-		.layoutfunc = ui_bar_modules_layoutwintitle,
-		.updateinterval = 0,
-		.children = {
-			// .elements = boxtest,
-			// .num_elements = LENGTH(boxtest),
-			.style = {
-				.layout = {
-					.padding = { .left = 8, .right = 8, .top = 3, .bottom = 3 },
-					.childGap = 0,
-					.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-				},
-				.base = {
-					.backgroundColor = ui_bar_modules_boxbg,
-					.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-					.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(2) },
-				},
-			},
-		},
-		.style = {
-			.layout = {
-				.padding = {0, 0, 0, 0},
-				.childGap = 2,
-				.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-			},
-			.base = {
-				.backgroundColor = ui_bar_modules_boxbg,
-				.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-				.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(0) },
-			},
-		}
-	};
+	Module module_wintitle = ui_bar_modules_wintitle();
 
 	Module module_time = (Module){
 		.layoutfunc = ui_bar_modules_layouttime,
