@@ -3,14 +3,13 @@
 ---@class radium.utils
 local utils = {}
 
----Returns a function that runs a shell command with `/bin/sh -c`
+---Runs a shell command with `/bin/sh -c`
 ---
 ---```lua
 ---utils.sh("firefox")
+---{ { "mod4" }, "return", function() utils.sh("alacritty") end }
 ---```
 ---@param cmd string
----@return fun()
----@nodiscard
 function utils.sh(cmd) end
 
 return utils

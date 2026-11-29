@@ -18,8 +18,8 @@ local radium = {}
 ---
 ---```lua
 ---radium.keybinds = {
----    { { "mod4" }, "return", utils.sh("alacritty"), desc = "Opens a terminal" },
----    { {}, "print", utils.sh("flameshot gui") },
+---    { { "mod4" }, "return", function() utils.sh("alacritty") end, desc = "Opens a terminal" },
+---    { {}, "print", function() utils.sh("flameshot gui") end },
 ---}
 ---```
 ---@class radium.keybind
@@ -32,7 +32,10 @@ local radium = {}
 ---occurs the others still runs.
 ---
 ---```lua
----radium.on_startup(utils.sh("picom"), utils.sh("nm-applet"))
+---radium.on_startup(function()
+---    utils.sh("picom")
+---    utils.sh("nm-applet")
+---end)
 ---```
 ---@param ... fun()
 function radium.on_startup(...) end

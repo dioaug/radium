@@ -20,9 +20,9 @@ direction(lua_State *L)
 }
 
 static int
-runfocusdir(lua_State *L)
+selected_focusdir(lua_State *L)
 {
-	int dir = lua_tointeger(L, lua_upvalueindex(1));
+	int dir = direction(L);
 
 	if (selmon && dir >= 0)
 		focusdir(&(Arg){ .i = dir });
@@ -30,9 +30,9 @@ runfocusdir(lua_State *L)
 }
 
 static int
-runplacedir(lua_State *L)
+selected_placedir(lua_State *L)
 {
-	int dir = lua_tointeger(L, lua_upvalueindex(1));
+	int dir = direction(L);
 
 	if (selmon && dir >= 0)
 		placedir(&(Arg){ .i = dir });
@@ -40,34 +40,11 @@ runplacedir(lua_State *L)
 }
 
 static int
-runkill(lua_State *L)
+selected_kill(lua_State *L)
 {
 	if (selmon)
 		killclient(&(Arg){0});
 	return 0;
-}
-
-static int
-selected_focusdir(lua_State *L)
-{
-	lua_pushinteger(L, direction(L));
-	lua_pushcclosure(L, runfocusdir, 1);
-	return 1;
-}
-
-static int
-selected_placedir(lua_State *L)
-{
-	lua_pushinteger(L, direction(L));
-	lua_pushcclosure(L, runplacedir, 1);
-	return 1;
-}
-
-static int
-selected_kill(lua_State *L)
-{
-	lua_pushcfunction(L, runkill);
-	return 1;
 }
 
 int
