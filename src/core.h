@@ -171,6 +171,7 @@ void setcurrentdesktop(void);
 void setdesktopnames(void);
 void setfocus(Client *c);
 void setfullscreen(Client *c, int fullscreen);
+void setkeybinds(Key *list);
 void setnumdesktops(void);
 void setrootbackground(void);
 void setviewport(void);

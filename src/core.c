@@ -16,6 +16,7 @@
 #include "ui/errors.h"
 #include "config.h"
 #include "util.h"
+#include "../lib/dynarray/dynarray.h"
 #ifdef XINERAMA
 #include <X11/extensions/Xinerama.h>
 #endif /* XINERAMA */
@@ -91,6 +92,8 @@ Drw *drw;
 
 Tag tags[MAXTAGS];
 unsigned int ntags;
+
+static Key *keybinds;
 
 struct Pertag {
 	unsigned int curtag, prevtag; /* current and previous tag */
@@ -357,6 +360,7 @@ cleanup(void)
 //  free(scheme);
 	ui_bar_cleanup();
 	cleartags();
+	dynarray_destroy(keybinds);
     // free(threads);
 	XDestroyWindow(dpy, wmcheckwin);
 	drw_free(drw);
@@ -918,12 +922,12 @@ grabkeys(void)
 		if (!syms)
 			return;
 		for (k = start; k <= end; k++)
-			for (i = 0; i < LENGTH(keys); i++)
+			for (i = 0; i < dynarray_length(keybinds); i++)
 				/* skip modifier codes, we do that ourselves */
-				if (keys[i].keysym == syms[(k - start) * skip])
+				if (keybinds[i].keysym == syms[(k - start) * skip])
 					for (j = 0; j < LENGTH(modifiers); j++)
 						XGrabKey(dpy, k,
-							keys[i].mod | modifiers[j],
+							keybinds[i].mod | modifiers[j],
 							root, True,
 							GrabModeAsync, GrabModeAsync);
 		XFree(syms);
@@ -959,11 +963,13 @@ keypress(XEvent *e)
 
 	ev = &e->xkey;
 	keysym = XKeycodeToKeysym(dpy, (KeyCode)ev->keycode, 0);
-	for (i = 0; i < LENGTH(keys); i++)
-		if (keysym == keys[i].keysym
-		&& CLEANMASK(keys[i].mod) == CLEANMASK(ev->state)
-		&& keys[i].func)
-			keys[i].func(&(keys[i].arg));
+	for (i = 0; i < dynarray_length(keybinds); i++)
+		if (keysym == keybinds[i].keysym
+		&& CLEANMASK(keybinds[i].mod) == CLEANMASK(ev->state)
+		&& keybinds[i].func) {
+			keybinds[i].func(&(keybinds[i].arg));
+			return;
+		}
 }
 
 void
@@ -1749,6 +1755,8 @@ setup(void)
 	if (!ntags)
 		for (i = 0; i < LENGTH(defaulttags); i++)
 			addtag(defaulttags[i], defaulttags[i]);
+	if (!keybinds)
+		setkeybinds(NULL);
 	updategeom();
 
 	/* init atoms */
@@ -1869,6 +1877,22 @@ setfullscreen(Client *c, int fullscreen)
 		resizeclient(c, c->x, c->y, c->w, c->h, c->bw);
 		arrange(c->mon);
 	}
+}
+
+void
+setkeybinds(Key *list)
+{
+	unsigned int i;
+
+	if (keybinds)
+		dynarray_destroy(keybinds);
+	if (!(keybinds = list))
+		keybinds = dynarray_create(Key);
+	if (!dynarray_length(keybinds))
+		for (i = 0; i < LENGTH(defaultkeybinds); i++)
+			dynarray_push_rval(keybinds, defaultkeybinds[i]);
+	if (mons)
+		grabkeys();
 }
 
 void

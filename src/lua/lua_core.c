@@ -8,6 +8,7 @@
 #include "lua.h"
 #include "lua_bar.h"
 #include "lua_core.h"
+#include "lua_keybinds.h"
 
 static int
 radium_onstartup(lua_State *L)
@@ -51,8 +52,12 @@ radium_loadfonts(lua_State *L)
 static int
 radium_newindex(lua_State *L)
 {
-	if (lua_type(L, 2) == LUA_TSTRING && !strcmp(lua_tostring(L, 2), "bar"))
+	const char *key = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : "";
+
+	if (!strcmp(key, "bar"))
 		rlua_bar_set(L, 3);
+	else if (!strcmp(key, "keybinds"))
+		rlua_keybinds_set(L, 3);
 	else
 		lua_rawset(L, 1);
 	return 0;

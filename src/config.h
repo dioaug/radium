@@ -49,40 +49,19 @@ static const Layout layouts[] = {
 	{ MODKEY|ShiftMask,             KEY,      tag,            {.ui = 1 << TAG} }, \
 	{ MODKEY|ControlMask|ShiftMask, KEY,      toggletag,      {.ui = 1 << TAG} },
 
-/* helper for spawning shell commands in the pre dwm-5.0 fashion */
-#define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
-
 /* commands */
-static char dmenumon[2] = "0"; /* component of dmenucmd, manipulated in spawn() */
-static const char *roficmd[]  = { "rofi", "-show", "run", "-show-icons", NULL };
-static const char *rofiwndcmd[]  = { "rofi", "-show", "window", NULL };
-static const char *printscreencmd[]  = { "flameshot", "gui", NULL };
-static const char *volumeraisecmd[]  = { "diowm-sb-volume", "raise", NULL };
-static const char *volumelowercmd[]  = { "diowm-sb-volume", "lower", NULL };
-static const char *volumemutecmd[]  = { "diowm-sb-volume", "togglemute", NULL };
 static const char *termcmd[]  = { "alacritty", NULL };
 
-static const Key keys[] = {
+static const Key defaultkeybinds[] = {
 	/* modifier                     key        function        argument */
-	{ MODKEY,                       XK_d,      spawn,          {.v = roficmd } },
-	{ MODKEY,                       XK_Tab,    spawn,          {.v = rofiwndcmd } },
 	{ MODKEY,                       XK_Return, spawn,          {.v = termcmd } },
-	{ 0,							PrtScn,    spawn,          {.v = printscreencmd } },
 	{ MODKEY,                       XK_b,      togglebar,      {0} },
 
-	{ MODKEY,                       XK_h,      focusdir,       {.i = 0 } }, // left
-	{ MODKEY,                       XK_l,      focusdir,       {.i = 1 } }, // right
-	{ MODKEY,                       XK_k,      focusdir,       {.i = 2 } }, // up
-	{ MODKEY,                       XK_j,      focusdir,       {.i = 3 } }, // down
 	{ MODKEY,                       XK_Left,   focusdir,       {.i = 0 } }, // left
 	{ MODKEY,                       XK_Right,  focusdir,       {.i = 1 } }, // right
 	{ MODKEY,                       XK_Up,     focusdir,       {.i = 2 } }, // up
 	{ MODKEY,                       XK_Down,   focusdir,       {.i = 3 } }, // down
 
-	{ MODKEY|ShiftMask,             XK_h,      placedir,       {.i = 0 } }, // left
-	{ MODKEY|ShiftMask,             XK_l,      placedir,       {.i = 1 } }, // right
-	{ MODKEY|ShiftMask,             XK_k,      placedir,       {.i = 2 } }, // up
-	{ MODKEY|ShiftMask,             XK_j,      placedir,       {.i = 3 } }, // down
 	{ MODKEY|ShiftMask,             XK_Left,   placedir,       {.i = 0 } }, // left
 	{ MODKEY|ShiftMask,             XK_Right,  placedir,       {.i = 1 } }, // right
 	{ MODKEY|ShiftMask,             XK_Up,     placedir,       {.i = 2 } }, // up
@@ -107,9 +86,6 @@ static const Key keys[] = {
 	{ MODKEY,                       XK_period, focusmon,       {.i = +1 } },
 	{ MODKEY|ShiftMask,             XK_comma,  tagmon,         {.i = -1 } },
 	{ MODKEY|ShiftMask,             XK_period, tagmon,         {.i = +1 } },
-	{ 0,            			    XF86XK_AudioRaiseVolume,   spawn,  {.v = volumeraisecmd } },
-	{ 0,            			    XF86XK_AudioLowerVolume,   spawn,  {.v = volumelowercmd } },
-	{ 0,            			    XF86XK_AudioMute,          spawn,  {.v = volumemutecmd } },
 	TAGKEYS(                        XK_1,                      0)
 	TAGKEYS(                        XK_2,                      1)
 	TAGKEYS(                        XK_3,                      2)

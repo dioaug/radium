@@ -101,6 +101,15 @@ rlua_startup(void)
 }
 
 void
+rlua_keybind(const Arg *arg)
+{
+	lua_getfield(state, LUA_REGISTRYINDEX, KEYBINDS);
+	lua_rawgeti(state, -1, arg->i);
+	call(state);
+	lua_pop(state, 1);
+}
+
+void
 rlua_cleanup(void)
 {
 	lua_close(state);

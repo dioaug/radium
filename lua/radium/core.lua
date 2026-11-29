@@ -2,7 +2,30 @@
 
 ---@class radium
 ---@field bar radium.bar
+---@field keybinds radium.keybinds
 local radium = {}
+
+---@alias radium.keybinds (radium.keybind|radium.key[])[]
+
+---@alias radium.modifier "shift"|"control"|"mod1"|"mod2"|"mod3"|"mod4"|"mod5"
+
+---Setting `radium.keybinds` replaces radium's default keybinds. A keybind runs its
+---function when its key is pressed together with exactly its modifiers. Keys are keysym
+---names in lowercase, like `"d"`, `"return"`, `"f1"` or `"xf86audiomute"`. The common
+---ones are suggested, and any other keysym name works too. An invalid keybind isn't
+---created, and if none is created radium uses its default ones.
+---
+---```lua
+---radium.keybinds = {
+---    { { "mod4" }, "return", utils.sh("alacritty"), desc = "Opens a terminal" },
+---    { {}, "print", utils.sh("flameshot gui") },
+---}
+---```
+---@class radium.keybind
+---@field [1] radium.modifier[] The modifiers held with the key
+---@field [2] radium.key The key's name
+---@field [3] fun() Runs when the keybind is pressed
+---@field desc? string Describes what the keybind does
 
 ---Runs when Radium starts, in the order they were given. If an error
 ---occurs the others still runs.
