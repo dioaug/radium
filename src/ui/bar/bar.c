@@ -17,6 +17,8 @@ static struct {
 	unsigned int button, state;
 } ui_bar_press;
 static bool ui_bar_updating;
+static bool ui_bar_held;
+static bool ui_bar_unset = true;
 static unsigned int ui_bar_generation;
 
 Bar ui_bar = {
@@ -115,7 +117,7 @@ ui_bar_draw(Monitor *m)
 	Vec2 pos;
 	int height = 0, resized, moved = 0;
 
-	if (!m->showbar || !m->barwin || ui_bar_updating)
+	if (!m->showbar || !m->barwin || ui_bar_updating || ui_bar_held)
 		return;
 
 	ui_bar_updating = true;
@@ -170,6 +172,14 @@ ui_bar_drawall(void)
 		ui_bar_draw(m);
 }
 
+void
+ui_bar_hold(bool hold)
+{
+	ui_bar_held = hold;
+	if (!hold)
+		ui_bar_drawall();
+}
+
 static void
 ui_bar_freemodules(Module *modules)
 {
@@ -196,7 +206,19 @@ ui_bar_setmodules(Module *modules[ModuleGroupLast])
 	}
 	ui_bar_generation++;
 	ui_bar_press.win = None;
+	ui_bar_unset = false;
 	ui_bar_drawall();
+}
+
+void
+ui_bar_unsetmodules(void)
+{
+	Module *modules[ModuleGroupLast];
+
+	for (int g = 0; g < ModuleGroupLast; g++)
+		modules[g] = dynarray_create(Module);
+	ui_bar_setmodules(modules);
+	ui_bar_unset = true;
 }
 
 void
@@ -205,7 +227,7 @@ ui_bar_setup(void)
 	Module *modules[ModuleGroupLast];
 
 	ui_bar_modules_setup(ui_bar_modulegroups);
-	if (ui_bar_modulegroups[ModuleGroupLeft].modules)
+	if (!ui_bar_unset)
 		return;
 	ui_bar_modules_fallback(modules);
 	ui_bar_setmodules(modules);

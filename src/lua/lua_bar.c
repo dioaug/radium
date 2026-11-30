@@ -40,7 +40,7 @@ modules_tags(lua_State *L)
 	else
 		lua_pushnil(L);
 	at = rlua_where(L);
-	if (mons)
+	if (!rlua_loading())
 		ui_errors_add(at, "Cannot create tags after radium started, create them in the config");
 	else {
 		cleartags();

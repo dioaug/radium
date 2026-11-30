@@ -13,6 +13,23 @@
 #include "ui/errors.h"
 #include "lua/lua.h"
 
+static void
+reloadconfig(const char *config)
+{
+	Tag old[MAXTAGS];
+	unsigned int n;
+
+	if (!rlua_check(config)) {
+		if (!ui_errors_visible())
+			ui_errors_toggle(selmon);
+		return;
+	}
+	n = unloadconfig(old);
+	rlua_cleanup();
+	rlua_init(config);
+	applyconfig(old, n);
+}
+
 int
 main(int argc, char *argv[])
 {
@@ -39,7 +56,8 @@ main(int argc, char *argv[])
 	rlua_startup();
 	if (ui_errors_count())
 		ui_errors_toggle(selmon);
-	run();
+	while (run())
+		reloadconfig(config);
 	cleanup();
 	rlua_cleanup();
 	XCloseDisplay(dpy);

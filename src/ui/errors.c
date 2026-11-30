@@ -232,17 +232,37 @@ ui_errors_setup(void)
 	XSetClassHint(dpy, ui_errors_win, &ch);
 }
 
-void
-ui_errors_cleanup(void)
+static void
+ui_errors_free(void)
 {
-	drw_detach(drw, ui_errors_win);
-	XDestroyWindow(dpy, ui_errors_win);
 	for (int i = 0; i < ui_errors_nerrors; i++) {
 		free(ui_errors_errors[i].where);
 		free(ui_errors_errors[i].text);
 		free(ui_errors_errors[i].accent);
 	}
 	free(ui_errors_errors);
+	ui_errors_errors = NULL;
+	ui_errors_nerrors = 0;
+}
+
+void
+ui_errors_cleanup(void)
+{
+	drw_detach(drw, ui_errors_win);
+	XDestroyWindow(dpy, ui_errors_win);
+	ui_errors_free();
+}
+
+void
+ui_errors_clear(void)
+{
+	ui_errors_free();
+	ui_errors_scroll = 0;
+	ui_errors_dragging = 0;
+	if (ui_errors_isvisible)
+		ui_errors_toggle(selmon);
+	else
+		ui_bar_drawall();
 }
 
 static char *

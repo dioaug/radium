@@ -6,6 +6,7 @@
 #include <lauxlib.h>
 #include <lualib.h>
 
+#include "../ui/errors.h"
 #include "../util.h"
 #include "lua.h"
 #include "lua_core.h"
@@ -13,6 +14,7 @@
 #include "lua_utils.h"
 
 static lua_State *state;
+static int loading;
 
 /* Adds a traceback to the error message. */
 static int
@@ -50,10 +52,24 @@ rlua_where(lua_State *L)
 	return lua_pushfstring(L, "%s:%d", file ? file + 1 : ar.short_src, ar.currentline);
 }
 
+static const char *
+pushconfigpath(lua_State *L, const char *config)
+{
+	const char *dir;
+
+	if (config)
+		return lua_pushstring(L, config);
+	if ((dir = getenv("XDG_CONFIG_HOME")) && dir[0] == '/')
+		return lua_pushfstring(L, "%s/radium/init.lua", dir);
+	if ((dir = getenv("HOME")))
+		return lua_pushfstring(L, "%s/.config/radium/init.lua", dir);
+	return NULL;
+}
+
 void
 rlua_init(const char *config)
 {
-	const char *dir, *path, *slash;
+	const char *path, *slash;
 
 	if (!(state = luaL_newstate()))
 		die("radium: cannot create the Lua state");
@@ -68,25 +84,39 @@ rlua_init(const char *config)
 	lua_setfield(state, LUA_REGISTRYINDEX, STARTUP);
 	lua_settop(state, 0);
 
-	if (config)
-		lua_pushstring(state, config);
-	else if ((dir = getenv("XDG_CONFIG_HOME")) && dir[0] == '/')
-		lua_pushfstring(state, "%s/radium/init.lua", dir);
-	else if ((dir = getenv("HOME")))
-		lua_pushfstring(state, "%s/.config/radium/init.lua", dir);
-	else
+	if (!(path = pushconfigpath(state, config)))
 		return;
-	path = lua_tostring(state, -1);
 	if ((slash = strrchr(path, '/')))
 		lua_pushlstring(state, path, slash - path + 1);
 	else
 		lua_pushliteral(state, "./");
 	lua_setfield(state, LUA_REGISTRYINDEX, CONFIGDIR);
-	if (luaL_loadfile(state, path) == LUA_OK)
-		call(state);
-	else
-		fprintf(stderr, "radium: %s\n", lua_tostring(state, -1));
+	loading = 1;
+	if (luaL_loadfile(state, path) != LUA_OK || lua_pcall(state, 0, 0, 0) != LUA_OK)
+		ui_errors_add(NULL, "%s", lua_tostring(state, -1));
+	loading = 0;
 	lua_settop(state, 0);
+	rlua_keybinds_check();
+}
+
+int
+rlua_check(const char *config)
+{
+	const char *path;
+	int ok, base = lua_gettop(state);
+
+	if (!(path = pushconfigpath(state, config)))
+		return 1;
+	if (!(ok = luaL_loadfile(state, path) == LUA_OK))
+		ui_errors_add(NULL, "%s", lua_tostring(state, -1));
+	lua_settop(state, base);
+	return ok;
+}
+
+int
+rlua_loading(void)
+{
+	return loading;
 }
 
 void

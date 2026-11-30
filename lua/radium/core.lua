@@ -55,4 +55,8 @@ function radium.load_fonts(...) end
 ---Quits radium. Does nothing while the config is loading.
 function radium.quit() end
 
+---Reloads the configuration file. Functions given to `on_startup` don't run again.
+---If the config can't be loaded, the current one keeps running and the error is shown.
+function radium.reload() end
+
 return radium

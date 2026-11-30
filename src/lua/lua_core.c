@@ -53,8 +53,16 @@ radium_loadfonts(lua_State *L)
 static int
 radium_quit(lua_State *L)
 {
-	if (mons)
+	if (!rlua_loading())
 		quit(&(Arg){0});
+	return 0;
+}
+
+static int
+radium_reload(lua_State *L)
+{
+	if (!rlua_loading())
+		reload(&(Arg){0});
 	return 0;
 }
 
@@ -79,6 +87,7 @@ luaopen_radium(lua_State *L)
 		{ "on_startup", radium_onstartup },
 		{ "load_fonts", radium_loadfonts },
 		{ "quit", radium_quit },
+		{ "reload", radium_reload },
 		{ NULL, NULL }
 	};
 

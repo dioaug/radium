@@ -151,6 +151,13 @@ drw_font_add(const char *path)
 	return true;
 }
 
+void
+drw_font_clear(void)
+{
+	FcConfigAppFontClear(NULL);
+	fontfiles++;
+}
+
 static uint16_t
 fontid(const char *name, uint16_t weight, uint16_t style)
 {

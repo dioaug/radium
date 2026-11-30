@@ -10,6 +10,8 @@
 #define BOUNDKEYBINDS "radium.keybinds.bound"
 
 void rlua_init(const char *config); /* NULL for ~/.config/radium/init.lua */
+int rlua_check(const char *config);
+int rlua_loading(void);
 void rlua_startup(void);
 void rlua_keybind(const Arg *arg);
 void rlua_boundkeybind(const Arg *arg);

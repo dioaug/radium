@@ -48,7 +48,7 @@ static void (*handler[LASTEvent]) (XEvent *) = {
 };
 static Atom wmatom[WMLast];
 Atom netatom[NetLast];
-static int running = 1;
+static int running = 1, reloading;
 static Cur *cursor[CurLast];
 //  static Clr **scheme;
 Monitor *mons, *selmon;
@@ -66,8 +66,6 @@ static const int edgecursor[16] = {
 	[EdgeBottom|EdgeLeft] = CurResizeBL,
 	[EdgeLeft] = CurResizeL,
 };
-
-static const char *defaulttags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 
 /* button definitions */
 /* click can be ClkTagBar, ClkClientWin, ClkClientBorder, or ClkRootWin */
@@ -106,9 +104,6 @@ struct Pertag {
 	int createfconly[MAXTAGS + 1]; /* display bar for the current tag */
 };
 
-/* compile-time check if all tags fit into an unsigned int bit array. */
-struct NumTags { char limitexceeded[LENGTH(defaulttags) > MAXTAGS ? -1 : 1]; };
-
 /* function implementations */
 int
 addtag(const char *id, const char *title)
@@ -119,6 +114,102 @@ addtag(const char *id, const char *title)
 	tags[ntags].title = estrdup(title);
 	ntags++;
 	return 1;
+}
+
+static void
+pertagdefaults(Pertag *p, unsigned int i)
+{
+	p->nmasters[i] = nmaster;
+	p->mfacts[i] = mfact;
+	p->sellts[i] = 0;
+	p->ltidxs[i][0] = &layouts[0];
+	p->ltidxs[i][1] = &layouts[1 % nlayouts];
+	p->showbars[i] = showbar;
+	p->sel[i] = NULL;
+	p->createfconly[i] = 0;
+}
+
+static unsigned int
+retagmask(unsigned int mask, const int *map, unsigned int n)
+{
+	unsigned int i, r = 0;
+
+	for (i = 0; i < n; i++)
+		if (mask & 1 << i && map[i] >= 0)
+			r |= 1 << map[i];
+	return r;
+}
+
+static unsigned int
+retagpertag(unsigned int tag, const int *map, unsigned int n, unsigned int fallback)
+{
+	if (!tag)
+		return 0;
+	return tag <= n && map[tag - 1] >= 0 ? map[tag - 1] + 1 : fallback;
+}
+
+void
+applyconfig(Tag *old, unsigned int n)
+{
+	int map[MAXTAGS];
+	unsigned int i, j, cur;
+	Pertag p;
+	Monitor *m;
+	Client *c;
+
+	ui_bar_setup();
+	if (!ntags)
+		for (i = 0; i < ndefaulttags; i++)
+			addtag(defaulttags[i], defaulttags[i]);
+	for (i = 0; i < n; i++) {
+		map[i] = tagindex(old[i].id);
+		free(old[i].id);
+		free(old[i].title);
+	}
+	for (m = mons; m; m = m->next) {
+		for (i = 0; i < 2; i++)
+			if (!(m->tagset[i] = retagmask(m->tagset[i], map, n)))
+				m->tagset[i] = 1;
+		p = *m->pertag;
+		if (!p.curtag)
+			m->tagset[m->seltags] = TAGMASK;
+		for (j = 0; j < ntags; j++) {
+			for (i = 0; i < n && map[i] != (int)j; i++);
+			if (i == n) {
+				pertagdefaults(m->pertag, j + 1);
+				continue;
+			}
+			m->pertag->nmasters[j + 1] = p.nmasters[i + 1];
+			m->pertag->mfacts[j + 1] = p.mfacts[i + 1];
+			m->pertag->sellts[j + 1] = p.sellts[i + 1];
+			m->pertag->ltidxs[j + 1][0] = p.ltidxs[i + 1][0];
+			m->pertag->ltidxs[j + 1][1] = p.ltidxs[i + 1][1];
+			m->pertag->showbars[j + 1] = p.showbars[i + 1];
+			m->pertag->sel[j + 1] = p.sel[i + 1];
+			m->pertag->createfconly[j + 1] = p.createfconly[i + 1];
+		}
+		for (i = 0; !(m->tagset[m->seltags] & 1 << i); i++);
+		cur = m->pertag->curtag = retagpertag(p.curtag, map, n, i + 1);
+		m->pertag->prevtag = retagpertag(p.prevtag, map, n, cur);
+		m->nmaster = m->pertag->nmasters[cur];
+		m->mfact = m->pertag->mfacts[cur];
+		m->sellt = m->pertag->sellts[cur];
+		m->lt[m->sellt] = m->pertag->ltidxs[cur][m->sellt];
+		m->lt[m->sellt ^ 1] = m->pertag->ltidxs[cur][m->sellt ^ 1];
+		m->pertag->showbars[cur] = m->showbar;
+		for (c = m->clients; c; c = c->next)
+			if (!(c->tags = retagmask(c->tags, map, n)))
+				c->tags = m->tagset[m->seltags];
+	}
+	setnumdesktops();
+	setdesktopnames();
+	updatecurrentdesktop();
+	focus(NULL);
+	arrange(NULL);
+	if (ui_errors_count())
+		ui_errors_toggle(selmon);
+	ui_bar_hold(0);
+	updatesystray(0);
 }
 
 void
@@ -137,7 +228,7 @@ applyrules(Client *c)
 	class    = ch.res_class ? ch.res_class : broken;
 	instance = ch.res_name  ? ch.res_name  : broken;
 
-	for (i = 0; i < LENGTH(rules); i++) {
+	for (i = 0; i < nrules; i++) {
 		r = &rules[i];
 		if ((!r->title || strstr(c->name, r->title))
 		&& (!r->rclass || strstr(class, r->rclass))
@@ -542,22 +633,13 @@ createmon(void)
 	m->showbar = showbar;
 	m->topbar = topbar;
 	m->lt[0] = &layouts[0];
-	m->lt[1] = &layouts[1 % LENGTH(layouts)];
+	m->lt[1] = &layouts[1 % nlayouts];
 	strncpy(m->ltsymbol, layouts[0].symbol, sizeof m->ltsymbol);
 	m->pertag = ecalloc(1, sizeof(Pertag));
 	m->pertag->curtag = m->pertag->prevtag = 1;
 
-	for (i = 0; i <= MAXTAGS; i++) {
-		m->pertag->nmasters[i] = m->nmaster;
-		m->pertag->mfacts[i] = m->mfact;
-
-		m->pertag->ltidxs[i][0] = m->lt[0];
-		m->pertag->ltidxs[i][1] = m->lt[1];
-		m->pertag->sellts[i] = m->sellt;
-
-		m->pertag->showbars[i] = m->showbar;
-		m->pertag->createfconly[i] = m->createfconly;
-	}
+	for (i = 0; i <= MAXTAGS; i++)
+		pertagdefaults(m->pertag, i);
 
 	return m;
 }
@@ -1409,6 +1491,12 @@ recttomon(int x, int y, int w, int h)
 }
 
 void
+reload(const Arg *arg)
+{
+	reloading = 1;
+}
+
+void
 resize(Client *c, int x, int y, int w, int h, int bw, int interact)
 {
 	if (applysizehints(c, &x, &y, &w, &h, &bw, interact))
@@ -1563,7 +1651,7 @@ restack(Monitor *m)
 	while (XCheckMaskEvent(dpy, EnterWindowMask, &ev));
 }
 
-void
+int
 run(void)
 {
 	XEvent ev;
@@ -1572,7 +1660,7 @@ run(void)
 
 	/* main event loop */
 	XSync(dpy, False);
-	while (running) {
+	while (running && !reloading) {
 		timeout = ui_bar_runupdateintervals();
 		if (!XPending(dpy)) {
 			poll(&pfd, 1, timeout);
@@ -1582,6 +1670,8 @@ run(void)
 		if (ev.type < LASTEvent && handler[ev.type])
 			handler[ev.type](&ev);
 	}
+	reloading = 0;
+	return running;
 }
 
 int
@@ -1665,6 +1755,7 @@ void setdesktopnames(void){
 		names[i] = tags[i].title;
 	Xutf8TextListToTextProperty(dpy, names, ntags, XUTF8StringStyle, &text);
 	XSetTextProperty(dpy, root, &text, netatom[NetDesktopNames]);
+	XFree(text.value);
 }
 
 int
@@ -1759,7 +1850,7 @@ setup(void)
 	// if (!drw_fontset_create(drw, fonts, LENGTH(fonts)))
 	// 	die("no fonts could be loaded.");
 	if (!ntags)
-		for (i = 0; i < LENGTH(defaulttags); i++)
+		for (i = 0; i < ndefaulttags; i++)
 			addtag(defaulttags[i], defaulttags[i]);
 	if (!keybinds)
 		setkeybinds(NULL);
@@ -1895,7 +1986,7 @@ setkeybinds(Key *list)
 	if (!(keybinds = list))
 		keybinds = dynarray_create(Key);
 	if (!dynarray_length(keybinds))
-		for (i = 0; i < LENGTH(defaultkeybinds); i++)
+		for (i = 0; i < ndefaultkeybinds; i++)
 			dynarray_push_rval(keybinds, defaultkeybinds[i]);
 	if (mons)
 		grabkeys();
@@ -2176,6 +2267,22 @@ unfocus(Client *c, int setfocus)
 		XSetInputFocus(dpy, root, RevertToPointerRoot, CurrentTime);
 		XDeleteProperty(dpy, root, netatom[NetActiveWindow]);
 	}
+}
+
+unsigned int
+unloadconfig(Tag *old)
+{
+	unsigned int n = ntags;
+
+	memcpy(old, tags, n * sizeof(*tags));
+	ntags = 0;
+	setkeybinds(NULL);
+	ui_bar_hold(1);
+	ui_bar_unsetmodules();
+	ui_errors_clear();
+	drw_font_clear();
+	showsystray = 0;
+	return n;
 }
 
 void

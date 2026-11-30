@@ -117,6 +117,7 @@ typedef struct {
 } Tag;
 
 /* function declarations */
+void applyconfig(Tag *old, unsigned int n);
 void applyrules(Client *c);
 int applysizehints(Client *c, int *x, int *y, int *w, int *h, int *bw, int interact);
 void arrange(Monitor *m);
@@ -180,6 +181,7 @@ void seturgent(Client *c, int urg);
 void showhide(Client *c);
 
 void unfocus(Client *c, int setfocus);
+unsigned int unloadconfig(Tag *old);
 void unmanage(Client *c, int destroyed);
 void unmapnotify(XEvent *e);
 void updatecurrentdesktop(void);
@@ -219,6 +221,7 @@ void tag(const Arg *arg);
 void focusmon(const Arg *arg);
 void tagmon(const Arg *arg);
 void quit(const Arg *arg);
+void reload(const Arg *arg);
 void toggletag(const Arg *arg);
 void toggleview(const Arg *arg);
 void viewtag(const Arg *arg);
@@ -236,7 +239,7 @@ void monocle(Monitor *m);
 void checkotherwm(void);
 void setup(void);
 void scan(void);
-void run(void);
+int run(void);
 void cleanup(void);
 
 extern Display *dpy;

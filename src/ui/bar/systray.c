@@ -50,7 +50,7 @@ static Client *
 wintosystrayicon(Window w) {
 	Client *i = NULL;
 
-	if (!showsystray || !w)
+	if (!systray || !w)
 		return i;
 	for (i = systray->icons; i && i->win != w; i = i->next) ;
 	return i;
@@ -61,7 +61,7 @@ removesystrayicon(Client *i)
 {
 	Client **ii;
 
-	if (!showsystray || !i)
+	if (!systray || !i)
 		return;
 	for (ii = &systray->icons; *ii && *ii != i; ii = &(*ii)->next);
 	if (ii)
@@ -85,7 +85,7 @@ updatesystrayiconstate(Client *i, XPropertyEvent *ev)
 	long flags;
 	int code = 0;
 
-	if (!showsystray || !i || ev->atom != xatom[XembedInfo] ||
+	if (!systray || !i || ev->atom != xatom[XembedInfo] ||
 			!(flags = getatomprop(i, xatom[XembedInfo])))
 		return;
 
@@ -112,7 +112,7 @@ getsystraywidth()
 {
 	unsigned int w = 0;
 	Client *i;
-	if(showsystray)
+	if(showsystray && systray)
 		for(i = systray->icons; i; w += i->w + systrayspacing, i = i->next) ;
 	return w ? w - systrayspacing : 1;
 }
@@ -133,8 +133,11 @@ updatesystray(int updatebar)
 		.override_redirect = True,
 	};
 
-	if (!showsystray)
+	if (!showsystray) {
+		if (systray)
+			XUnmapWindow(dpy, systray->win);
 		return;
+	}
 
 	if (!systray) {
 		/* init systray */
@@ -211,17 +214,18 @@ setupsystray(void)
 void
 cleanupsystray(void)
 {
-	if (!showsystray)
+	if (!systray)
 		return;
 	XUnmapWindow(dpy, systray->win);
 	XDestroyWindow(dpy, systray->win);
 	free(systray);
+	systray = NULL;
 }
 
 void
 raisesystray(Monitor *m)
 {
-	if (showsystray && m == systraytomon())
+	if (showsystray && systray && m == systraytomon())
 		XMapRaised(dpy, systray->win);
 }
 
@@ -233,7 +237,7 @@ systrayclientmessage(XEvent *e)
 	XClientMessageEvent *cme = &e->xclient;
 	Client *c;
 
-	if (!showsystray || cme->window != systray->win || cme->message_type != netatom[NetSystemTrayOP])
+	if (!systray || cme->window != systray->win || cme->message_type != netatom[NetSystemTrayOP])
 		return 0;
 	/* add systray icons */
 	if (cme->data.l[1] == SYSTEM_TRAY_REQUEST_DOCK) {
