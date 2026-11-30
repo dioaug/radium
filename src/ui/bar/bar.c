@@ -3,7 +3,8 @@
 #include <stdlib.h>
 #include <time.h>
 #include "bar.h"
-#include "systray.h"
+#include "modules/errors.h"
+#include "modules/systray.h"
 #include "../../util.h"
 #include "../../draw.h"
 #include "../../../lib/dynarray/dynarray.h"

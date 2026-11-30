@@ -12,7 +12,7 @@
 #include <unistd.h>
 #include "core.h"
 #include "ui/bar/bar.h"
-#include "ui/bar/systray.h"
+#include "ui/bar/modules/systray.h"
 #include "ui/errors.h"
 #include "config.h"
 #include "util.h"

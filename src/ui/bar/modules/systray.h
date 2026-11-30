@@ -2,8 +2,9 @@
 
 #include <X11/Xlib.h>
 
-#include "../../core.h"
-#include "../../util.h"
+#include "../../../core.h"
+#include "../../../util.h"
+#include "../modules.h"
 
 enum { Manager, Xembed, XembedInfo, XLast }; /* Xembed atoms */
 
@@ -26,3 +27,6 @@ int systraymaprequest(XEvent *e);
 int systraypropertynotify(XEvent *e);
 int systrayresizerequest(XEvent *e);
 int systrayunmapnotify(XEvent *e);
+
+Module ui_bar_modules_systray(unsigned int iconsize);
+void ui_bar_modules_setsystray(Module *modules[ModuleGroupLast]);

@@ -4,6 +4,10 @@
 #include <lauxlib.h>
 
 #include "../ui/bar/bar.h"
+#include "../ui/bar/modules/tags.h"
+#include "../ui/bar/modules/wintitle.h"
+#include "../ui/bar/modules/custom.h"
+#include "../ui/bar/modules/systray.h"
 #include "../ui/errors.h"
 #include "../../lib/dynarray/dynarray.h"
 #include "lua.h"

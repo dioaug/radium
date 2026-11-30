@@ -4,8 +4,9 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include "systray.h"
-#include "bar.h"
-#include "../../util.h"
+#include "../bar.h"
+#include "../../../util.h"
+#include "../../../../lib/dynarray/dynarray.h"
 
 #define _NET_SYSTEM_TRAY_ORIENTATION_HORZ 0
 
@@ -370,4 +371,65 @@ systrayunmapnotify(XEvent *e)
 	XMapRaised(dpy, c->win);
 	updatesystray(1);
 	return 1;
+}
+
+static void
+ui_bar_modules_layoutsystray(struct Module *mod, Monitor *m, bool updatecontent)
+{
+	Style tray = mod->children.style;
+	unsigned int width = getsystraywidth();
+
+	/* getsystraywidth() returns 1 when the tray has no icons */
+	if (width <= 1)
+		return;
+
+	tray.layout.sizing.width = CLAY_SIZING_FIXED(width);
+	CLAY_AUTO_ID(clay_style(&mod->style, 0)) {
+		/* ui_bar_draw() reads this element's position into systraypos */
+		CLAY(CLAY_ID("systray"), clay_style(&tray, 0)) {}
+	}
+}
+
+Module
+ui_bar_modules_systray(unsigned int iconsize)
+{
+	return (Module){
+		.layoutfunc = ui_bar_modules_layoutsystray,
+		.monitormode = ModuleMonitorModeMain,
+		.drawonce = true,
+		.updateinterval = 0,
+		.children = {
+			.style = {
+				/* the width follows the tray's icons, see ui_bar_modules_layoutsystray() */
+				.layout = { .sizing = { .height = CLAY_SIZING_FIXED(iconsize) } },
+			},
+		},
+		.style = {
+			.layout = {
+				.padding = {4, 4, 0, 0},
+				.childGap = 4,
+				.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
+			},
+		}
+	};
+}
+
+void
+ui_bar_modules_setsystray(Module *modules[ModuleGroupLast])
+{
+	Module *mod;
+
+	showsystray = 0;
+	for (int g = 0; g < ModuleGroupLast; g++) {
+		for (int i = 0; i < dynarray_length(modules[g]); i++) {
+			mod = &modules[g][i];
+			if (mod->layoutfunc != ui_bar_modules_layoutsystray)
+				continue;
+			showsystray = 1;
+			setsystrayiconsize(mod->children.style.layout.sizing.height.size.minMax.max);
+			systrayspacing = mod->style.layout.childGap;
+			systraymonitormode = mod->monitormode;
+			return;
+		}
+	}
 }
