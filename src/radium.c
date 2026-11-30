@@ -19,11 +19,8 @@ reloadconfig(const char *config)
 	Tag old[MAXTAGS];
 	unsigned int n;
 
-	if (!rlua_check(config)) {
-		if (!ui_errors_visible())
-			ui_errors_toggle(selmon);
+	if (!rlua_check(config))
 		return;
-	}
 	n = unloadconfig(old);
 	rlua_cleanup();
 	rlua_init(config);

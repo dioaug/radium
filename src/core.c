@@ -206,8 +206,7 @@ applyconfig(Tag *old, unsigned int n)
 	updatecurrentdesktop();
 	focus(NULL);
 	arrange(NULL);
-	if (ui_errors_count())
-		ui_errors_toggle(selmon);
+	ui_errors_hold(0);
 	ui_bar_hold(0);
 	updatesystray(0);
 }
@@ -2279,6 +2278,7 @@ unloadconfig(Tag *old)
 	setkeybinds(NULL);
 	ui_bar_hold(1);
 	ui_bar_unsetmodules();
+	ui_errors_hold(1);
 	ui_errors_clear();
 	drw_font_clear();
 	return n;

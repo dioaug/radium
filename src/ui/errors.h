@@ -11,6 +11,7 @@ void ui_errors_clear(void);
 int ui_errors_count(void);
 int ui_errors_visible(void);
 void ui_errors_toggle(Monitor *m);
+void ui_errors_hold(int hold);
 int ui_errors_buttonpress(XEvent *e);
 int ui_errors_buttonrelease(XEvent *e);
 int ui_errors_motionnotify(XEvent *e);

@@ -57,7 +57,7 @@ static Error *ui_errors_errors;
 static int ui_errors_nerrors;
 static Window ui_errors_win;
 static ClayPointer ui_errors_pointer;
-static int ui_errors_isvisible, ui_errors_dragging;
+static int ui_errors_isvisible, ui_errors_dragging, ui_errors_held;
 static float ui_errors_scroll, ui_errors_dragy, ui_errors_dragscroll;
 static float ui_errors_viewh, ui_errors_contenth, ui_errors_handleh;
 static Clay_BoundingBox ui_errors_track;
@@ -259,7 +259,7 @@ ui_errors_clear(void)
 	ui_errors_free();
 	ui_errors_scroll = 0;
 	ui_errors_dragging = 0;
-	if (ui_errors_isvisible)
+	if (ui_errors_isvisible && !ui_errors_held)
 		ui_errors_toggle(selmon);
 	else
 		ui_bar_drawall();
@@ -328,7 +328,7 @@ ui_errors_add(const char *where, const char *fmt, ...)
 		die("realloc:");
 	ui_errors_errors[ui_errors_nerrors++] = e;
 	fprintf(stderr, "radium: %s%s%s\n", where ? where : "", where ? ": " : "", e.text);
-	if (ui_errors_isvisible)
+	if (ui_errors_isvisible && !ui_errors_held)
 		ui_errors_draw();
 	ui_bar_drawall();
 }
@@ -358,6 +358,18 @@ ui_errors_toggle(Monitor *m)
 	}
 	ui_errors_isvisible = !ui_errors_isvisible;
 	ui_bar_drawall();
+}
+
+void
+ui_errors_hold(int hold)
+{
+	ui_errors_held = hold;
+	if (hold || !ui_errors_isvisible)
+		return;
+	if (ui_errors_nerrors)
+		ui_errors_draw();
+	else
+		ui_errors_toggle(selmon);
 }
 
 int
