@@ -1,11 +1,11 @@
 ---@meta radium.layouts
 
----@alias radium.layoutid "spiral"|"monocle"|"floating"|string
+---@alias radium.layoutid "spiral"|"monocle"|"floating"|"carousel"|string
 
 ---@alias radium.layouts radium.layout[]
 
 ---Setting `radium.layouts` creates layouts, which can be used by their id like the built-in
----`"spiral"`, `"monocle"` and `"floating"`.
+---`"spiral"`, `"monocle"`, `"floating"` and `"carousel"`.
 ---
 ---```lua
 ---radium.layouts = {

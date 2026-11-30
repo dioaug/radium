@@ -25,6 +25,9 @@ extern const float mfact;
 extern const int nmaster;
 extern const int resizehints;
 extern const int lockfullscreen;
+extern const float carouselfact;
+extern const float carouselscale;
+extern const unsigned int carouselgap;
 
 extern const Layout layouts[];
 extern const unsigned int nlayouts;

@@ -3,6 +3,7 @@
 #include <X11/XF86keysym.h>
 #include <X11/Xutil.h>
 #include "config.h"
+#include "layouts.h"
 
 /* appearance */
 const unsigned int borderpx  = 2;        /* border pixel of windows */
@@ -37,12 +38,16 @@ const float mfact     = 0.50; /* factor of master area size [0.05..0.95] */
 const int nmaster     = 1;    /* number of clients in master area */
 const int resizehints = 1;    /* 1 means respect size hints in tiled resizals */
 const int lockfullscreen = 1; /* 1 will force focus on the fullscreen window */
+const float carouselfact  = 0.80; /* width of the selected window in the carousel layout [0.05..0.95] */
+const float carouselscale = 0.80; /* size of the windows on its sides, relative to it */
+const unsigned int carouselgap = 40; /* space between the windows in the carousel layout, gappx if it's bigger */
 
 const Layout layouts[] = {
 	/* id         name          symbol    arrange function */
 	{ "spiral",   "Spiral",     "",       spiral },    /* first entry is default */
 	{ "floating", "Floating",   "",       NULL },    /* no layout function means floating behavior */
 	{ "monocle",  "Monocle",    "",       monocle },
+	{ "carousel", "Carousel",   "",       carousel },
 };
 const unsigned int nlayouts = LENGTH(layouts);
 

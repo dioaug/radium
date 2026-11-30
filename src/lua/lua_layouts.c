@@ -4,6 +4,7 @@
 #include <lua.h>
 #include <lauxlib.h>
 
+#include "../layouts.h"
 #include "../ui/errors.h"
 #include "lua.h"
 #include "lua_layouts.h"

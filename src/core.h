@@ -21,7 +21,7 @@
 
 /* enums */
 enum { CurNormal, CurResizeTL, CurResizeT, CurResizeTR, CurResizeR,
-	CurResizeBR, CurResizeB, CurResizeBL, CurResizeL, CurMove, CurLast }; /* cursor */
+	CurResizeBR, CurResizeB, CurResizeBL, CurResizeL, CurMove, CurHand, CurLast }; /* cursor */
 enum { EdgeLeft = 1 << 0, EdgeRight = 1 << 1, EdgeTop = 1 << 2, EdgeBottom = 1 << 3 }; /* edges, for resizemouse() */
 enum { SchemeNorm, SchemeSel, SchemeSec, SchemeSecInv }; /* color schemes */
 enum { NetSupported, NetWMName, NetWMState, NetWMCheck,
@@ -99,6 +99,8 @@ struct Monitor {
 	Client *stack;
 	Monitor *next;
 	Window barwin;
+	Client *peek[2];
+	Window peekwin[2];
 	ClayPointer barpointer; /* the pointer on the bar, for its hover styles */
 	const Layout *lt[2];
 	Pertag *pertag;
@@ -164,7 +166,6 @@ void propertynotify(XEvent *e);
 Monitor *recttomon(int x, int y, int w, int h);
 void resize(Client *c, int x, int y, int w, int h, int bw, int interact);
 void resizeclient(Client *c, int x, int y, int w, int h, int bw);
-void resizetiled(Client *c, int x, int y, int w, int h);
 void resizebarwin(Monitor *m);
 void resizerequest(XEvent *e);
 Client *resizewintoclient(Window w);
@@ -232,15 +233,8 @@ void viewtag(const Arg *arg);
 int addtag(const char *id, const char *title, const char *layout);
 void cleartags(void);
 int tagindex(const char *id);
-int addlayout(const char *id, const char *name, const char *symbol, void (*arrange)(Monitor *));
-void clearlayouts(void);
-const Layout *getlayout(const char *id);
 void movemouse(const Arg *arg);
 void resizemouse(const Arg *arg);
-
-// LAYOUTS
-void spiral(Monitor *mon);
-void monocle(Monitor *m);
 
 // MAIN FUNCTIONS
 void checkotherwm(void);
@@ -256,6 +250,7 @@ extern Colormap cmap;
 
 // Bar drw
 extern Drw *drw;
+extern Cur *cursor[CurLast];
 
 extern Monitor *mons, *selmon;
 
@@ -263,8 +258,6 @@ extern Atom netatom[NetLast];
 
 extern Tag tags[MAXTAGS];
 extern unsigned int ntags;
-
-extern const Layout *defaultlayout;
 
 
 

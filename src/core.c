@@ -17,6 +17,7 @@
 #include "config.h"
 #include "util.h"
 #include "hotreload.h"
+#include "layouts.h"
 #include "../lib/dynarray/dynarray.h"
 #ifdef XINERAMA
 #include <X11/extensions/Xinerama.h>
@@ -50,7 +51,7 @@ static void (*handler[LASTEvent]) (XEvent *) = {
 static Atom wmatom[WMLast];
 Atom netatom[NetLast];
 static int running = 1, reloading;
-static Cur *cursor[CurLast];
+Cur *cursor[CurLast];
 //  static Clr **scheme;
 Monitor *mons, *selmon;
 static Window root, wmcheckwin;
@@ -94,9 +95,6 @@ unsigned int ntags;
 
 static Key *keybinds;
 
-const Layout *defaultlayout = &layouts[0];
-static Layout *customlayouts, *oldlayouts;
-
 struct Pertag {
 	unsigned int curtag, prevtag; /* current and previous tag */
 	int nmasters[MAXTAGS + 1]; /* number of windows in master area */
@@ -110,17 +108,6 @@ struct Pertag {
 
 /* function implementations */
 int
-addlayout(const char *id, const char *name, const char *symbol, void (*arrange)(Monitor *))
-{
-	if (getlayout(id))
-		return 0;
-	if (!customlayouts)
-		customlayouts = dynarray_create(Layout);
-	dynarray_push_rval(customlayouts, ((Layout){ estrdup(id), estrdup(name), estrdup(symbol), arrange }));
-	return 1;
-}
-
-int
 addtag(const char *id, const char *title, const char *layout)
 {
 	if (ntags >= MAXTAGS || tagindex(id) >= 0)
@@ -130,37 +117,6 @@ addtag(const char *id, const char *title, const char *layout)
 	tags[ntags].layout = layout ? estrdup(layout) : NULL;
 	ntags++;
 	return 1;
-}
-
-static void
-freelayouts(Layout *list)
-{
-	size_t i;
-
-	if (!list)
-		return;
-	for (i = 0; i < dynarray_length(list); i++) {
-		free((char *)list[i].id);
-		free((char *)list[i].name);
-		free((char *)list[i].symbol);
-	}
-	dynarray_destroy(list);
-}
-
-static const Layout *
-taglayout(unsigned int i)
-{
-	const Layout *l = i && i <= ntags ? getlayout(tags[i - 1].layout) : NULL;
-
-	return l ? l : defaultlayout;
-}
-
-static const Layout *
-relayout(const Layout *l, unsigned int i)
-{
-	const Layout *r = getlayout(l->id);
-
-	return r ? r : taglayout(i);
 }
 
 static void
@@ -253,8 +209,7 @@ applyconfig(Tag *old, unsigned int n)
 		free(old[i].title);
 		free(old[i].layout);
 	}
-	freelayouts(oldlayouts);
-	oldlayouts = NULL;
+	freeoldlayouts();
 	setnumdesktops();
 	setdesktopnames();
 	updatecurrentdesktop();
@@ -390,6 +345,10 @@ arrangemon(Monitor *m)
 	Client *c;
 
 	strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, sizeof m->ltsymbol);
+	if (m->lt[m->sellt]->arrange != carousel) {
+		carouselpeek(m, 0, NULL);
+		carouselpeek(m, 1, NULL);
+	}
 	if (m->lt[m->sellt]->arrange)
 		m->lt[m->sellt]->arrange(m);
 	else
@@ -455,6 +414,12 @@ buttonpress(XEvent *e)
 		if (!runbuttons(ClkClientBorder, &arg, ev->button, ev->state))
 			runbuttons(ClkClientWin, NULL, ev->button, ev->state);
 		return;
+	} else if ((c = peektoclient(ev->window))) {
+		if (focusonwheel || (ev->button != Button4 && ev->button != Button5)) {
+			focus(c);
+			restack(c->mon);
+		}
+		return;
 	}
 	runbuttons(click, NULL, ev->button, ev->state);
 }
@@ -518,6 +483,7 @@ void
 cleanupmon(Monitor *mon)
 {
 	Monitor *m;
+	unsigned int i;
 
 	if (mon == mons)
 		mons = mons->next;
@@ -528,14 +494,10 @@ cleanupmon(Monitor *mon)
 	drw_detach(drw, mon->barwin);
 	XUnmapWindow(dpy, mon->barwin);
 	XDestroyWindow(dpy, mon->barwin);
+	for (i = 0; i < LENGTH(mon->peekwin); i++)
+		if (mon->peekwin[i])
+			XDestroyWindow(dpy, mon->peekwin[i]);
 	free(mon);
-}
-
-void
-clearlayouts(void)
-{
-	freelayouts(customlayouts);
-	customlayouts = NULL;
 }
 
 void
@@ -813,7 +775,7 @@ focus(Client *c)
 	}
 	selmon->sel = c;
 	selmon->pertag->sel[selmon->pertag->curtag] = c;
-	if (selmon->lt[selmon->sellt]->arrange == monocle)
+	if (selmon->lt[selmon->sellt]->arrange == monocle || selmon->lt[selmon->sellt]->arrange == carousel)
 		arrangemon(selmon);
 	ui_bar_drawall();
 }
@@ -821,10 +783,19 @@ focus(Client *c)
 void
 focusdir(const Arg *arg)
 {
-	Client *s = selmon->sel, *f = NULL, *c, *next;
+	Client *s = selmon->sel, *f = NULL, *c, *next, *l, *r;
 
 	if (!s)
 		return;
+
+	if (selmon->lt[selmon->sellt]->arrange == carousel && !s->isfloating) {
+		carouselsides(s, &l, &r);
+		if ((f = arg->i == 0 || arg->i == 3 ? l : r)) {
+			focus(f);
+			restack(f->mon);
+		}
+		return;
+	}
 
 	if (selmon->lt[selmon->sellt]->arrange == monocle) {
 		int d;
@@ -982,22 +953,6 @@ Key *
 getkeybinds(void)
 {
 	return keybinds;
-}
-
-const Layout *
-getlayout(const char *id)
-{
-	size_t i;
-
-	if (!id)
-		return NULL;
-	for (i = 0; i < nlayouts; i++)
-		if (!strcmp(layouts[i].id, id))
-			return &layouts[i];
-	for (i = 0; customlayouts && i < dynarray_length(customlayouts); i++)
-		if (!strcmp(customlayouts[i].id, id))
-			return &customlayouts[i];
-	return NULL;
 }
 
 int
@@ -1255,29 +1210,6 @@ maprequest(XEvent *e)
 }
 
 void
-monocle(Monitor *m)
-{
-	unsigned int n = 0;
-	Client *c;
-
-	for (c = m->clients; c; c = c->next)
-		if (ISVISIBLE(c))
-			n++;
-	if (n > 0) /* override layout symbol */
-		snprintf(m->ltsymbol, sizeof m->ltsymbol, " %d", n);
-	for (c = m->stack; c && (!ISVISIBLE(c) || c->isfloating); c = c->snext)
-	;
-		if (c && !c->isfloating) {
-			XMoveWindow(dpy, c->win, m->wx, m->wy);
-				resize(c, m->wx, m->wy, m->ww, m->wh, 0, 0);
-			c = c->snext;
-		}
-		for (; c; c = c->snext)
-			if (!c->isfloating && ISVISIBLE(c))
-				XMoveWindow(dpy, c->win, WIDTH(c) * -2, c->y);
-}
-
-void
 motionnotify(XEvent *e)
 {
 	XMotionEvent *ev = &e->xmotion;
@@ -1408,7 +1340,7 @@ nexttiled(Client *c)
 void
 placedir(const Arg *arg)
 {
-	Client *s = selmon->sel, *f = NULL, *c, *next, *fprior, *sprior;
+	Client *s = selmon->sel, *f = NULL, *c, *next, *fprior, *sprior, *l, *r;
 
 	if (!s || s->isfloating)
 		return;
@@ -1421,7 +1353,10 @@ placedir(const Arg *arg)
 	next = s->next;
 	if (!next)
 		next = s->mon->clients;
-	for (c = next; c != s; c = next) {
+	if (s->mon->lt[s->mon->sellt]->arrange == carousel) {
+		carouselsides(s, &l, &r);
+		f = arg->i == 0 || arg->i == 3 ? l : r;
+	} else for (c = next; c != s; c = next) {
 
 		next = c->next;
 		if (!next)
@@ -1689,19 +1624,6 @@ resizerequest(XEvent *e)
 	systrayresizerequest(e);
 }
 
-void
-resizetiled(Client *c, int x, int y, int w, int h)
-{
-	Monitor *m = c->mon;
-	int bw = borderpx, gap = gappx;
-	int l = x == m->wx ? gap : gap / 2;
-	int t = y == m->wy ? gap : gap / 2;
-	int r = x + w == m->wx + m->ww ? gap : gap / 2;
-	int b = y + h == m->wy + m->wh ? gap : gap / 2;
-
-	resize(c, x + l, y + t, w - 2 * bw - l - r, h - 2 * bw - t - b, bw, 0);
-}
-
 Client *
 resizewintoclient(Window w)
 {
@@ -1721,6 +1643,7 @@ restack(Monitor *m)
 	Client *c;
 	XEvent ev;
 	XWindowChanges wc;
+	unsigned int i;
 
 	ui_bar_draw(m);
 	if (!m->sel)
@@ -1738,6 +1661,9 @@ restack(Monitor *m)
 				wc.sibling = c->win;
 			}
 	}
+	if (m->lt[m->sellt]->arrange == carousel)
+		for (i = 0; i < LENGTH(m->peek); i++)
+			carouselpeek(m, i, m->peek[i]);
 	XSync(dpy, False);
 	while (XCheckMaskEvent(dpy, EnterWindowMask, &ev));
 }
@@ -1989,6 +1915,7 @@ setup(void)
 	cursor[CurResizeBL] = drw_cur_create(drw, XC_bottom_left_corner);
 	cursor[CurResizeL] = drw_cur_create(drw, XC_left_side);
 	cursor[CurMove] = drw_cur_create(drw, XC_fleur);
+	cursor[CurHand] = drw_cur_create(drw, XC_hand2);
 	/* init appearance */
 //  scheme = ecalloc(LENGTH(colors) + 1, sizeof(Clr *));
 //  scheme[LENGTH(colors)] = drw_scm_create(drw, colors[0], alphas[0], 3);
@@ -2200,61 +2127,6 @@ tagmon(const Arg *arg)
 }
 
 void
-fibonacci(Monitor *mon, int s) {
-	unsigned int i, n, nx, ny, nw, nh;
-
-	Client *c;
-	for(n = 0, c = nexttiled(mon->clients); c; c = nexttiled(c->next), n++);
-	if(n == 0)
-		return;
-
-	nx = mon->wx;
-	ny = mon->wy;
-	nw = mon->ww;
-	nh = mon->wh;
-
-	for(i = 0, c = nexttiled(mon->clients); c; c = nexttiled(c->next)) {
-		if((i % 2 && nh / 2 > 2 * c->bw)
-			|| (!(i % 2) && nw / 2 > 2 * c->bw)) {
-			if(i < n - 1) {
-				if(i % 2) nh /= 2;
-				else       nw /= 2;
-
-				if((i % 4) == 2 && !s)      nx += nw;
-				else if((i % 4) == 3 && !s) ny += nh;
-			}
-			if((i % 4) == 0) {
-				if(s)      ny += nh;
-				else       ny -= nh;
-			}
-			else if((i % 4) == 1) nx += nw;
-			else if((i % 4) == 2) ny += nh;
-			else if((i % 4) == 3) {
-				if(s)      nx += nw;
-				else       nx -= nw;
-			}
-
-			if(i == 0) {
-				if(n != 1)
-					nw = mon->ww * mon->mfact;
-				ny = mon->wy;
-			}
-			else if(i == 1) {
-				nw = mon->ww - nw;
-			}
-			i++;
-		}
-
-		resizetiled(c, nx, ny, nw, nh);
-	}
-}
-
-void
-spiral(Monitor *mon) {
-	fibonacci(mon, 0);
-}
-
-void
 togglebar(const Arg *arg)
 {
 	selmon->showbar = selmon->pertag->showbars[selmon->pertag->curtag] = !selmon->showbar;
@@ -2365,9 +2237,7 @@ unloadconfig(Tag *old)
 
 	memcpy(old, tags, n * sizeof(*tags));
 	ntags = 0;
-	oldlayouts = customlayouts;
-	customlayouts = NULL;
-	defaultlayout = &layouts[0];
+	unloadlayouts();
 	setkeybinds(NULL);
 	ui_bar_hold(1);
 	ui_bar_unsetmodules();
