@@ -2281,7 +2281,6 @@ unloadconfig(Tag *old)
 	ui_bar_unsetmodules();
 	ui_errors_clear();
 	drw_font_clear();
-	showsystray = 0;
 	return n;
 }
 

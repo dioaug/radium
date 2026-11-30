@@ -70,6 +70,8 @@ Module ui_bar_modules_tags(bool hidevacant);
 Module ui_bar_modules_errors(void);
 Module ui_bar_modules_wintitle(void);
 Module ui_bar_modules_custom(const char *text, double updateinterval);
+Module ui_bar_modules_systray(unsigned int iconsize);
 void ui_bar_modules_free(Module *mod);
 void ui_bar_modules_setup(ModuleGroup *groups);
+void ui_bar_modules_setsystray(Module *modules[ModuleGroupLast]);
 void ui_bar_modules_fallback(Module *modules[ModuleGroupLast]);

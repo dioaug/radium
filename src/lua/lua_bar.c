@@ -157,6 +157,29 @@ modules_custom(lua_State *L)
 }
 
 static int
+modules_systray(lua_State *L)
+{
+	Module *mod;
+	lua_Integer iconsize = 16;
+	int isint;
+
+	if (!lua_isnoneornil(L, 1))
+		luaL_checktype(L, 1, LUA_TTABLE);
+	lua_settop(L, 1);
+	if (lua_istable(L, 1) && lua_getfield(L, 1, "config") != LUA_TNIL) {
+		luaL_argcheck(L, lua_istable(L, 2), 1, "config must be a table");
+		if (lua_getfield(L, 2, "iconsize") != LUA_TNIL) {
+			iconsize = lua_tointegerx(L, 3, &isint);
+			luaL_argcheck(L, lua_type(L, 3) == LUA_TNUMBER && isint && iconsize > 0, 1, "config.iconsize must be a positive integer");
+		}
+	}
+	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
+	*mod = ui_bar_modules_systray(iconsize);
+	luaL_setmetatable(L, MODULE);
+	return 1;
+}
+
+static int
 bar_switchtag(lua_State *L)
 {
 	viewtag(&(Arg){ .v = luaL_checkstring(L, 1) });
@@ -256,6 +279,7 @@ luaopen_radium_bar(lua_State *L)
 		{ "tags", modules_tags },
 		{ "wintitle", modules_wintitle },
 		{ "custom", modules_custom },
+		{ "systray", modules_systray },
 		{ NULL, NULL }
 	};
 

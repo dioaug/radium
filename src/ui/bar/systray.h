@@ -16,6 +16,7 @@ extern int systraymonitormode;
 
 void setupsystray(void);
 void cleanupsystray(void);
+void setsystrayiconsize(unsigned int size);
 unsigned int getsystraywidth();
 void raisesystray(Monitor *m);
 void updatesystray(int updatebar);

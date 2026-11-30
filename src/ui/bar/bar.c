@@ -199,6 +199,7 @@ ui_bar_setmodules(Module *modules[ModuleGroupLast])
 		dynarray_push(right, modules[ModuleGroupRight][i]);
 	dynarray_destroy(modules[ModuleGroupRight]);
 	modules[ModuleGroupRight] = right;
+	ui_bar_modules_setsystray(modules);
 	for (int g = 0; g < LENGTH(ui_bar_modulegroups); g++) {
 		if (ui_bar_modulegroups[g].modules)
 			ui_bar_freemodules(ui_bar_modulegroups[g].modules);
@@ -208,6 +209,8 @@ ui_bar_setmodules(Module *modules[ModuleGroupLast])
 	ui_bar_press.win = None;
 	ui_bar_unset = false;
 	ui_bar_drawall();
+	if (!ui_bar_held && mons && mons->barwin)
+		updatesystray(0);
 }
 
 void

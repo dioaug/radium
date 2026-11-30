@@ -350,6 +350,30 @@ ui_bar_modules_custom(const char *text, double updateinterval)
 	};
 }
 
+Module
+ui_bar_modules_systray(unsigned int iconsize)
+{
+	return (Module){
+		.layoutfunc = ui_bar_modules_layoutsystray,
+		.monitormode = ModuleMonitorModeMain,
+		.drawonce = true,
+		.updateinterval = 0,
+		.children = {
+			.style = {
+				/* the width follows the tray's icons, see ui_bar_modules_layoutsystray() */
+				.layout = { .sizing = { .height = CLAY_SIZING_FIXED(iconsize) } },
+			},
+		},
+		.style = {
+			.layout = {
+				.padding = {4, 4, 0, 0},
+				.childGap = 4,
+				.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
+			},
+		}
+	};
+}
+
 void
 ui_bar_modules_free(Module *mod)
 {
@@ -375,6 +399,26 @@ ui_bar_modules_setup(ModuleGroup *groups)
 				.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(0) },
 			},
 		};
+	}
+}
+
+void
+ui_bar_modules_setsystray(Module *modules[ModuleGroupLast])
+{
+	Module *mod;
+
+	showsystray = 0;
+	for (int g = 0; g < ModuleGroupLast; g++) {
+		for (int i = 0; i < dynarray_length(modules[g]); i++) {
+			mod = &modules[g][i];
+			if (mod->layoutfunc != ui_bar_modules_layoutsystray)
+				continue;
+			showsystray = 1;
+			setsystrayiconsize(mod->children.style.layout.sizing.height.size.minMax.max);
+			systrayspacing = mod->style.layout.childGap;
+			systraymonitormode = mod->monitormode;
+			return;
+		}
 	}
 }
 
@@ -428,31 +472,7 @@ ui_bar_modules_fallback(Module *modules[ModuleGroupLast])
 	};
 	snprintf(module_time.children.content, 100, "0");
 
-	Module module_systray = (Module){
-		.layoutfunc = ui_bar_modules_layoutsystray,
-		.monitormode = ModuleMonitorModeMain,
-		.drawonce = true,
-		.updateinterval = 0,
-		.children = {
-			// .elements = boxtest,
-			// .num_elements = LENGTH(boxtest),
-			.style = {
-				/* the width follows the tray's icons, see ui_bar_modules_layoutsystray() */
-				.layout = { .sizing = { .height = CLAY_SIZING_FIXED(16) } },
-			},
-		},
-		.style = {
-			.layout = {
-				.padding = {4, 4, 0, 0},
-				.childGap = 4,
-				.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-			},
-		}
-	};
-	showsystray = 1;
-	systrayiconsize = module_systray.children.style.layout.sizing.height.size.minMax.max;
-	systrayspacing = module_systray.style.layout.childGap;
-	systraymonitormode = module_systray.monitormode;
+	Module module_systray = ui_bar_modules_systray(16);
 
 	dynarray_push(modules[ModuleGroupLeft], module_tags);
 	dynarray_push(modules[ModuleGroupCenter], module_wintitle);

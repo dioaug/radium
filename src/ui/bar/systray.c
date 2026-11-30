@@ -107,6 +107,17 @@ updatesystrayiconstate(Client *i, XPropertyEvent *ev)
 			systray->win, XEMBED_EMBEDDED_VERSION);
 }
 
+void
+setsystrayiconsize(unsigned int size)
+{
+	Client *i;
+
+	systrayiconsize = size;
+	if (systray)
+		for (i = systray->icons; i; i = i->next)
+			i->w = i->h = size;
+}
+
 unsigned int
 getsystraywidth()
 {
