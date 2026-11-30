@@ -32,7 +32,7 @@ modules_tags(lua_State *L)
 {
 	const char *at, *id;
 	Module *mod;
-	int i, n, idtype, titletype;
+	int i, n, idtype, titletype, layouttype;
 
 	luaL_checktype(L, 1, LUA_TTABLE);
 	lua_settop(L, 1);
@@ -57,6 +57,7 @@ modules_tags(lua_State *L)
 			}
 			idtype = lua_getfield(L, 6, "id");
 			titletype = lua_getfield(L, 6, "title");
+			layouttype = lua_getfield(L, 6, "layout");
 			id = idtype == LUA_TSTRING ? lua_tostring(L, 7) : NULL;
 			if (idtype == LUA_TNIL)
 				ui_errors_add(at, "Failed to create tag number %d, it has no **id**", i);
@@ -64,9 +65,11 @@ modules_tags(lua_State *L)
 				ui_errors_add(at, "Failed to create tag number %d, its **id** must be a non-empty string", i);
 			else if (titletype != LUA_TNIL && titletype != LUA_TSTRING)
 				ui_errors_add(at, "Failed to create tag **%s**, its **title** must be a string", id);
+			else if (layouttype != LUA_TNIL && layouttype != LUA_TSTRING)
+				ui_errors_add(at, "Failed to create tag **%s**, its **layout** must be a string", id);
 			else if (tagindex(id) >= 0)
 				ui_errors_add(at, "Failed to create tag **%s**, another tag has the same id", id);
-			else if (!addtag(id, titletype == LUA_TSTRING ? lua_tostring(L, 8) : id))
+			else if (!addtag(id, titletype == LUA_TSTRING ? lua_tostring(L, 8) : id, layouttype == LUA_TSTRING ? lua_tostring(L, 9) : NULL))
 				ui_errors_add(at, "Failed to create tag **%s**, radium can't have more than %d tags", id, MAXTAGS);
 		}
 		if (!ntags)

@@ -72,6 +72,8 @@ typedef struct {
 } Key;
 
 typedef struct {
+	const char *id;
+	const char *name;
 	const char *symbol;
 	void (*arrange)(Monitor *);
 } Layout;
@@ -114,6 +116,7 @@ typedef struct {
 typedef struct {
 	char *id;
 	char *title;
+	char *layout;
 } Tag;
 
 /* function declarations */
@@ -161,6 +164,7 @@ void propertynotify(XEvent *e);
 Monitor *recttomon(int x, int y, int w, int h);
 void resize(Client *c, int x, int y, int w, int h, int bw, int interact);
 void resizeclient(Client *c, int x, int y, int w, int h, int bw);
+void resizetiled(Client *c, int x, int y, int w, int h);
 void resizebarwin(Monitor *m);
 void resizerequest(XEvent *e);
 Client *resizewintoclient(Window w);
@@ -225,9 +229,12 @@ void reload(const Arg *arg);
 void toggletag(const Arg *arg);
 void toggleview(const Arg *arg);
 void viewtag(const Arg *arg);
-int addtag(const char *id, const char *title);
+int addtag(const char *id, const char *title, const char *layout);
 void cleartags(void);
 int tagindex(const char *id);
+int addlayout(const char *id, const char *name, const char *symbol, void (*arrange)(Monitor *));
+void clearlayouts(void);
+const Layout *getlayout(const char *id);
 void movemouse(const Arg *arg);
 void resizemouse(const Arg *arg);
 
@@ -256,6 +263,8 @@ extern Atom netatom[NetLast];
 
 extern Tag tags[MAXTAGS];
 extern unsigned int ntags;
+
+extern const Layout *defaultlayout;
 
 
 

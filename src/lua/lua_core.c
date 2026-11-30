@@ -9,6 +9,7 @@
 #include "lua_bar.h"
 #include "lua_core.h"
 #include "lua_keybinds.h"
+#include "lua_layouts.h"
 #include "lua_windows.h"
 
 static int
@@ -75,6 +76,8 @@ radium_newindex(lua_State *L)
 		rlua_bar_set(L, 3);
 	else if (!strcmp(key, "keybinds"))
 		rlua_keybinds_set(L, 3);
+	else if (!strcmp(key, "layouts"))
+		rlua_layouts_set(L, 3);
 	else
 		lua_rawset(L, 1);
 	return 0;
@@ -94,12 +97,16 @@ luaopen_radium(lua_State *L)
 	luaL_newlib(L, funcs);
 	luaL_requiref(L, "radium.windows", luaopen_radium_windows, 0);
 	lua_setfield(L, -2, "windows");
+	lua_newtable(L);
+	lua_setfield(L, -2, "preferences");
 	lua_createtable(L, 0, 2);
-	lua_createtable(L, 0, 2);
+	lua_createtable(L, 0, 3);
 	luaL_requiref(L, "radium.bar", luaopen_radium_bar, 0);
 	lua_setfield(L, -2, "bar");
 	luaL_requiref(L, "radium.keybinds", luaopen_radium_keybinds, 0);
 	lua_setfield(L, -2, "keybinds");
+	luaL_requiref(L, "radium.layouts", luaopen_radium_layouts, 0);
+	lua_setfield(L, -2, "layouts");
 	lua_setfield(L, -2, "__index");
 	lua_pushcfunction(L, radium_newindex);
 	lua_setfield(L, -2, "__newindex");

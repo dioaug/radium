@@ -3,8 +3,13 @@
 ---@class radium
 ---@field bar radium.bar
 ---@field keybinds radium.keybinds|radium.keybinds.api
+---@field layouts radium.layouts|radium.layouts.api
+---@field preferences radium.preferences
 ---@field windows radium.windows
 local radium = {}
+
+---@class radium.preferences
+---@field defaultlayout? radium.layoutid The layout of the tags that don't set one, `"spiral"` if this isn't specified
 
 ---@alias radium.keybinds (radium.keybind|radium.key[])[]
 

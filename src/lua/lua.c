@@ -11,14 +11,15 @@
 #include "lua.h"
 #include "lua_core.h"
 #include "lua_keybinds.h"
+#include "lua_layouts.h"
 #include "lua_utils.h"
 
 static lua_State *state;
 static int loading;
 
 /* Adds a traceback to the error message. */
-static int
-msghandler(lua_State *L)
+int
+rlua_msghandler(lua_State *L)
 {
 	luaL_traceback(L, L, luaL_tolstring(L, 1, NULL), 1);
 	return 1;
@@ -30,7 +31,7 @@ call(lua_State *L)
 {
 	int base = lua_gettop(L);
 
-	lua_pushcfunction(L, msghandler);
+	lua_pushcfunction(L, rlua_msghandler);
 	lua_insert(L, base);
 	if (lua_pcall(L, 0, 0, base) != LUA_OK)
 		fprintf(stderr, "radium: %s\n", lua_tostring(L, -1));
@@ -101,6 +102,7 @@ rlua_init(const char *config)
 		ui_errors_add(NULL, "%s", lua_tostring(state, -1));
 	loading = 0;
 	lua_settop(state, 0);
+	rlua_layouts_check(state);
 	rlua_keybinds_check();
 }
 
@@ -135,6 +137,12 @@ int
 rlua_loading(void)
 {
 	return loading;
+}
+
+lua_State *
+rlua_state(void)
+{
+	return state;
 }
 
 void
@@ -182,7 +190,7 @@ rlua_calltext(int ref)
 	char *text = NULL;
 	int base = lua_gettop(state);
 
-	lua_pushcfunction(state, msghandler);
+	lua_pushcfunction(state, rlua_msghandler);
 	lua_rawgeti(state, LUA_REGISTRYINDEX, ref);
 	if (lua_pcall(state, 0, 1, base + 1) != LUA_OK)
 		fprintf(stderr, "radium: %s\n", lua_tostring(state, -1));

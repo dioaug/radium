@@ -8,11 +8,14 @@
 #define CONFIGDIR "radium.configdir"
 #define KEYBINDS "radium.keybinds"
 #define BOUNDKEYBINDS "radium.keybinds.bound"
+#define LAYOUTS "radium.layouts"
 
 void rlua_init(const char *config); /* NULL for ~/.config/radium/init.lua */
 int rlua_check(const char *config);
 char *rlua_configpath(const char *config);
 int rlua_loading(void);
+lua_State *rlua_state(void);
+int rlua_msghandler(lua_State *L);
 void rlua_startup(void);
 void rlua_keybind(const Arg *arg);
 void rlua_boundkeybind(const Arg *arg);

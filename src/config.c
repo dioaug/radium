@@ -39,10 +39,10 @@ const int resizehints = 1;    /* 1 means respect size hints in tiled resizals */
 const int lockfullscreen = 1; /* 1 will force focus on the fullscreen window */
 
 const Layout layouts[] = {
-	/* symbol     arrange function */
-	{ "",       spiral },    /* first entry is default */
-	{ "",      NULL },    /* no layout function means floating behavior */
-	{ "",      monocle },
+	/* id         name          symbol    arrange function */
+	{ "spiral",   "Spiral",     "",       spiral },    /* first entry is default */
+	{ "floating", "Floating",   "",       NULL },    /* no layout function means floating behavior */
+	{ "monocle",  "Monocle",    "",       monocle },
 };
 const unsigned int nlayouts = LENGTH(layouts);
 

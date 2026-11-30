@@ -94,6 +94,9 @@ unsigned int ntags;
 
 static Key *keybinds;
 
+const Layout *defaultlayout = &layouts[0];
+static Layout *customlayouts, *oldlayouts;
+
 struct Pertag {
 	unsigned int curtag, prevtag; /* current and previous tag */
 	int nmasters[MAXTAGS + 1]; /* number of windows in master area */
@@ -107,14 +110,57 @@ struct Pertag {
 
 /* function implementations */
 int
-addtag(const char *id, const char *title)
+addlayout(const char *id, const char *name, const char *symbol, void (*arrange)(Monitor *))
+{
+	if (getlayout(id))
+		return 0;
+	if (!customlayouts)
+		customlayouts = dynarray_create(Layout);
+	dynarray_push_rval(customlayouts, ((Layout){ estrdup(id), estrdup(name), estrdup(symbol), arrange }));
+	return 1;
+}
+
+int
+addtag(const char *id, const char *title, const char *layout)
 {
 	if (ntags >= MAXTAGS || tagindex(id) >= 0)
 		return 0;
 	tags[ntags].id = estrdup(id);
 	tags[ntags].title = estrdup(title);
+	tags[ntags].layout = layout ? estrdup(layout) : NULL;
 	ntags++;
 	return 1;
+}
+
+static void
+freelayouts(Layout *list)
+{
+	size_t i;
+
+	if (!list)
+		return;
+	for (i = 0; i < dynarray_length(list); i++) {
+		free((char *)list[i].id);
+		free((char *)list[i].name);
+		free((char *)list[i].symbol);
+	}
+	dynarray_destroy(list);
+}
+
+static const Layout *
+taglayout(unsigned int i)
+{
+	const Layout *l = i && i <= ntags ? getlayout(tags[i - 1].layout) : NULL;
+
+	return l ? l : defaultlayout;
+}
+
+static const Layout *
+relayout(const Layout *l, unsigned int i)
+{
+	const Layout *r = getlayout(l->id);
+
+	return r ? r : taglayout(i);
 }
 
 static void
@@ -123,7 +169,7 @@ pertagdefaults(Pertag *p, unsigned int i)
 	p->nmasters[i] = nmaster;
 	p->mfacts[i] = mfact;
 	p->sellts[i] = 0;
-	p->ltidxs[i][0] = &layouts[0];
+	p->ltidxs[i][0] = taglayout(i);
 	p->ltidxs[i][1] = &layouts[1 % nlayouts];
 	p->showbars[i] = showbar;
 	p->sel[i] = NULL;
@@ -153,7 +199,7 @@ void
 applyconfig(Tag *old, unsigned int n)
 {
 	int map[MAXTAGS];
-	unsigned int i, j, cur;
+	unsigned int i, j, k, cur;
 	Pertag p;
 	Monitor *m;
 	Client *c;
@@ -161,12 +207,9 @@ applyconfig(Tag *old, unsigned int n)
 	ui_bar_setup();
 	if (!ntags)
 		for (i = 0; i < ndefaulttags; i++)
-			addtag(defaulttags[i], defaulttags[i]);
-	for (i = 0; i < n; i++) {
+			addtag(defaulttags[i], defaulttags[i], NULL);
+	for (i = 0; i < n; i++)
 		map[i] = tagindex(old[i].id);
-		free(old[i].id);
-		free(old[i].title);
-	}
 	for (m = mons; m; m = m->next) {
 		for (i = 0; i < 2; i++)
 			if (!(m->tagset[i] = retagmask(m->tagset[i], map, n)))
@@ -189,6 +232,9 @@ applyconfig(Tag *old, unsigned int n)
 			m->pertag->sel[j + 1] = p.sel[i + 1];
 			m->pertag->createfconly[j + 1] = p.createfconly[i + 1];
 		}
+		for (j = 0; j <= MAXTAGS; j++)
+			for (k = 0; k < 2; k++)
+				m->pertag->ltidxs[j][k] = relayout(m->pertag->ltidxs[j][k], j);
 		for (i = 0; !(m->tagset[m->seltags] & 1 << i); i++);
 		cur = m->pertag->curtag = retagpertag(p.curtag, map, n, i + 1);
 		m->pertag->prevtag = retagpertag(p.prevtag, map, n, cur);
@@ -202,6 +248,13 @@ applyconfig(Tag *old, unsigned int n)
 			if (!(c->tags = retagmask(c->tags, map, n)))
 				c->tags = m->tagset[m->seltags];
 	}
+	for (i = 0; i < n; i++) {
+		free(old[i].id);
+		free(old[i].title);
+		free(old[i].layout);
+	}
+	freelayouts(oldlayouts);
+	oldlayouts = NULL;
 	setnumdesktops();
 	setdesktopnames();
 	updatecurrentdesktop();
@@ -428,7 +481,7 @@ void
 cleanup(void)
 {
 	Arg a = {.ui = ~0};
-	Layout foo = { "", NULL };
+	Layout foo = { "", "", "", NULL };
 	Monitor *m;
 	size_t i;
 
@@ -451,6 +504,7 @@ cleanup(void)
 //  free(scheme);
 	ui_bar_cleanup();
 	cleartags();
+	clearlayouts();
 	dynarray_destroy(keybinds);
     // free(threads);
 	XDestroyWindow(dpy, wmcheckwin);
@@ -478,6 +532,13 @@ cleanupmon(Monitor *mon)
 }
 
 void
+clearlayouts(void)
+{
+	freelayouts(customlayouts);
+	customlayouts = NULL;
+}
+
+void
 cleartags(void)
 {
 	unsigned int i;
@@ -485,6 +546,7 @@ cleartags(void)
 	for (i = 0; i < ntags; i++) {
 		free(tags[i].id);
 		free(tags[i].title);
+		free(tags[i].layout);
 	}
 	ntags = 0;
 }
@@ -632,15 +694,15 @@ createmon(void)
 	m->nmaster = nmaster;
 	m->showbar = showbar;
 	m->topbar = topbar;
-	m->lt[0] = &layouts[0];
-	m->lt[1] = &layouts[1 % nlayouts];
-	strncpy(m->ltsymbol, layouts[0].symbol, sizeof m->ltsymbol);
 	m->pertag = ecalloc(1, sizeof(Pertag));
 	m->pertag->curtag = m->pertag->prevtag = 1;
 
 	for (i = 0; i <= MAXTAGS; i++)
 		pertagdefaults(m->pertag, i);
 
+	m->lt[0] = m->pertag->ltidxs[1][0];
+	m->lt[1] = m->pertag->ltidxs[1][1];
+	strncpy(m->ltsymbol, m->lt[0]->symbol, sizeof m->ltsymbol);
 	return m;
 }
 
@@ -920,6 +982,22 @@ Key *
 getkeybinds(void)
 {
 	return keybinds;
+}
+
+const Layout *
+getlayout(const char *id)
+{
+	size_t i;
+
+	if (!id)
+		return NULL;
+	for (i = 0; i < nlayouts; i++)
+		if (!strcmp(layouts[i].id, id))
+			return &layouts[i];
+	for (i = 0; customlayouts && i < dynarray_length(customlayouts); i++)
+		if (!strcmp(customlayouts[i].id, id))
+			return &customlayouts[i];
+	return NULL;
 }
 
 int
@@ -1611,6 +1689,19 @@ resizerequest(XEvent *e)
 	systrayresizerequest(e);
 }
 
+void
+resizetiled(Client *c, int x, int y, int w, int h)
+{
+	Monitor *m = c->mon;
+	int bw = borderpx, gap = gappx;
+	int l = x == m->wx ? gap : gap / 2;
+	int t = y == m->wy ? gap : gap / 2;
+	int r = x + w == m->wx + m->ww ? gap : gap / 2;
+	int b = y + h == m->wy + m->wh ? gap : gap / 2;
+
+	resize(c, x + l, y + t, w - 2 * bw - l - r, h - 2 * bw - t - b, bw, 0);
+}
+
 Client *
 resizewintoclient(Window w)
 {
@@ -1855,7 +1946,7 @@ setup(void)
 	// 	die("no fonts could be loaded.");
 	if (!ntags)
 		for (i = 0; i < ndefaulttags; i++)
-			addtag(defaulttags[i], defaulttags[i]);
+			addtag(defaulttags[i], defaulttags[i], NULL);
 	if (!keybinds)
 		setkeybinds(NULL);
 	updategeom();
@@ -2110,18 +2201,17 @@ tagmon(const Arg *arg)
 
 void
 fibonacci(Monitor *mon, int s) {
-	unsigned int i, n, nx, ny, nw, nh, bw;
+	unsigned int i, n, nx, ny, nw, nh;
 
 	Client *c;
 	for(n = 0, c = nexttiled(mon->clients); c; c = nexttiled(c->next), n++);
 	if(n == 0)
 		return;
-	
+
 	nx = mon->wx;
 	ny = mon->wy;
 	nw = mon->ww;
 	nh = mon->wh;
-	bw = borderpx;
 
 	for(i = 0, c = nexttiled(mon->clients); c; c = nexttiled(c->next)) {
 		if((i % 2 && nh / 2 > 2 * c->bw)
@@ -2155,12 +2245,7 @@ fibonacci(Monitor *mon, int s) {
 			i++;
 		}
 
-		unsigned int ox = (nx      == mon->wx           ) ? gappx  : gappx / 2;
-		unsigned int oy = (ny      == mon->wy           ) ? gappx  : gappx / 2;
-		unsigned int rx = (nx + nw == mon->wx + mon->ww ) ? gappx  : gappx / 2;
-		unsigned int by = (ny + nh == mon->wy + mon->wh ) ? gappx  : gappx / 2;
-
-		resize(c, nx + ox, ny + oy, nw - 2*bw - ox - rx, nh - 2*bw - oy - by, bw, 0);
+		resizetiled(c, nx, ny, nw, nh);
 	}
 }
 
@@ -2280,6 +2365,9 @@ unloadconfig(Tag *old)
 
 	memcpy(old, tags, n * sizeof(*tags));
 	ntags = 0;
+	oldlayouts = customlayouts;
+	customlayouts = NULL;
+	defaultlayout = &layouts[0];
 	setkeybinds(NULL);
 	ui_bar_hold(1);
 	ui_bar_unsetmodules();
