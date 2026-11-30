@@ -94,6 +94,7 @@ Tag tags[MAXTAGS];
 unsigned int ntags;
 
 static Key *keybinds;
+static Client *hovered;
 
 struct Pertag {
 	unsigned int curtag, prevtag; /* current and previous tag */
@@ -741,6 +742,7 @@ void
 enternotify(XEvent *e)
 {
 	ui_bar_enternotify(e);
+	updatehover();
 }
 
 void
@@ -767,7 +769,7 @@ focus(Client *c)
 		detachstack(c);
 		attachstack(c);
 		grabbuttons(c, 1);
-		XSetWindowBorder(dpy, c->win, 0xff90ff40);
+		XSetWindowBorder(dpy, c->win, selbordercolor);
 		setfocus(c);
 	} else {
 		XSetInputFocus(dpy, root, RevertToPointerRoot, CurrentTime);
@@ -1097,6 +1099,7 @@ void
 leavenotify(XEvent *e)
 {
 	ui_bar_leavenotify(e);
+	updatehover();
 }
 
 void
@@ -1152,14 +1155,14 @@ manage(Window w, XWindowAttributes *wa)
 
 	wc.border_width = c->bw;
 	XConfigureWindow(dpy, w, CWBorderWidth, &wc);
-	XSetWindowBorder(dpy, w, 0xff333333);
+	XSetWindowBorder(dpy, w, normbordercolor);
 	configure(c); /* propagates border_width, if size doesn't change */
 	updatewindowtype(c);
 	updatesizehints(c);
 	updatewmhints(c);
 	c->x = c->mon->mx + (c->mon->mw - WIDTH(c)) / 2;
 	c->y = c->mon->my + (c->mon->mh - HEIGHT(c)) / 2;
-	XSelectInput(dpy, w, EnterWindowMask|FocusChangeMask|PropertyChangeMask|StructureNotifyMask);
+	XSelectInput(dpy, w, EnterWindowMask|LeaveWindowMask|FocusChangeMask|PropertyChangeMask|StructureNotifyMask);
 	grabbuttons(c, 0);
 	if (!c->isfloating)
 		c->isfloating = c->oldstate = trans != None || c->isfixed
@@ -1611,6 +1614,7 @@ resizemouse(const Arg *arg)
 	} while (ev.type != ButtonRelease);
 	XUngrabPointer(dpy, CurrentTime);
 	while (XCheckMaskEvent(dpy, EnterWindowMask, &ev));
+	updatehover();
 	if ((m = recttomon(c->x, c->y, c->w, c->h)) != selmon) {
 		sendmon(c, m);
 		selmon = m;
@@ -1666,6 +1670,7 @@ restack(Monitor *m)
 			carouselpeek(m, i, m->peek[i]);
 	XSync(dpy, False);
 	while (XCheckMaskEvent(dpy, EnterWindowMask, &ev));
+	updatehover();
 }
 
 int
@@ -2223,7 +2228,7 @@ unfocus(Client *c, int setfocus)
 	if (!c)
 		return;
 	grabbuttons(c, 0);
-	XSetWindowBorder(dpy, c->win, 0xff333333);
+	XSetWindowBorder(dpy, c->win, c == hovered ? hoverbordercolor : normbordercolor);
 	if (setfocus) {
 		XSetInputFocus(dpy, root, RevertToPointerRoot, CurrentTime);
 		XDeleteProperty(dpy, root, netatom[NetActiveWindow]);
@@ -2274,6 +2279,8 @@ unmanage(Client *c, int destroyed)
 	}
 	if (c->resizewin)
 		XDestroyWindow(dpy, c->resizewin);
+	if (c == hovered)
+		hovered = NULL;
 	free(c);
 	focus(NULL);
 	updateclientlist();
@@ -2440,6 +2447,26 @@ updategeom(void)
 }
 
 void
+updatehover(void)
+{
+	Client *c = NULL, *old = hovered;
+	Window r, child;
+	int x, y, wx, wy;
+	unsigned int mask;
+
+	if (XQueryPointer(dpy, root, &r, &child, &x, &y, &wx, &wy, &mask) && child)
+		if (!(c = wintoclient(child)) && !(c = resizewintoclient(child)))
+			c = peektoclient(child);
+	if (c == old)
+		return;
+	hovered = c;
+	if (old)
+		XSetWindowBorder(dpy, old->win, old == selmon->sel ? selbordercolor : normbordercolor);
+	if (c)
+		XSetWindowBorder(dpy, c->win, c == selmon->sel ? selbordercolor : hoverbordercolor);
+}
+
+void
 updatenumlockmask(void)
 {
 	unsigned int i, j;
@@ -2463,7 +2490,7 @@ updateresizewin(Client *c)
 	XWindowChanges wc;
 	XSetWindowAttributes wa = {
 		.override_redirect = True,
-		.event_mask = ButtonPressMask|PointerMotionMask,
+		.event_mask = ButtonPressMask|PointerMotionMask|EnterWindowMask|LeaveWindowMask,
 		.cursor = cursor[CurNormal]->cursor,
 	};
 

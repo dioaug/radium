@@ -194,6 +194,7 @@ void updatebarpos(Monitor *m);
 void updatebars(void);
 void updateclientlist(void);
 int updategeom(void);
+void updatehover(void);
 void updatenumlockmask(void);
 void updateresizewin(Client *c);
 void updatesizehints(Client *c);

@@ -6,7 +6,10 @@
 #include "layouts.h"
 
 /* appearance */
-const unsigned int borderpx  = 2;        /* border pixel of windows */
+const unsigned int borderpx  = 2;
+const unsigned long normbordercolor  = 0xff333333;
+const unsigned long hoverbordercolor = 0xff444444;
+const unsigned long selbordercolor   = 0xff90ff40;
 const unsigned int gappx     = 10;       /* gap pixel between windows */
 const unsigned int snap      = 4;        /* snap pixel */
 const unsigned int resizepx  = 6;        /* how far out from the border floating windows can be resized */

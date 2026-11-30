@@ -41,7 +41,7 @@ carouselpeek(Monitor *m, int i, Client *c)
 {
 	XSetWindowAttributes wa = {
 		.override_redirect = True,
-		.event_mask = ButtonPressMask,
+		.event_mask = ButtonPressMask|EnterWindowMask|LeaveWindowMask,
 		.cursor = cursor[CurHand]->cursor,
 	};
 	XWindowChanges wc = { .stack_mode = Above };

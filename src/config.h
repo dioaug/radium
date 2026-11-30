@@ -7,6 +7,9 @@
 #define MODKEY Mod4Mask
 
 extern const unsigned int borderpx;
+extern const unsigned long normbordercolor;
+extern const unsigned long selbordercolor;
+extern const unsigned long hoverbordercolor;
 extern const unsigned int gappx;
 extern const unsigned int snap;
 extern const unsigned int resizepx;
