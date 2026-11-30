@@ -215,6 +215,17 @@ ui_errors_draw(void)
 	drw_map(drw, ui_errors_win, 0, 0, ui_errors_winw - 2 * borderpx, ui_errors_winh - 2 * borderpx);
 }
 
+static void
+ui_errors_refresh(void)
+{
+	if (!ui_errors_isvisible || ui_errors_held)
+		return;
+	if (ui_errors_nerrors)
+		ui_errors_draw();
+	else
+		ui_errors_toggle(selmon);
+}
+
 void
 ui_errors_setup(void)
 {
@@ -333,6 +344,20 @@ ui_errors_add(const char *where, const char *fmt, ...)
 	ui_bar_drawall();
 }
 
+void
+ui_errors_remove(int i)
+{
+	if (i < 0 || i >= ui_errors_nerrors)
+		return;
+	free(ui_errors_errors[i].where);
+	free(ui_errors_errors[i].text);
+	free(ui_errors_errors[i].accent);
+	memmove(&ui_errors_errors[i], &ui_errors_errors[i + 1], (ui_errors_nerrors - i - 1) * sizeof(*ui_errors_errors));
+	ui_errors_nerrors--;
+	ui_errors_refresh();
+	ui_bar_drawall();
+}
+
 int
 ui_errors_count(void)
 {
@@ -364,12 +389,7 @@ void
 ui_errors_hold(int hold)
 {
 	ui_errors_held = hold;
-	if (hold || !ui_errors_isvisible)
-		return;
-	if (ui_errors_nerrors)
-		ui_errors_draw();
-	else
-		ui_errors_toggle(selmon);
+	ui_errors_refresh();
 }
 
 int

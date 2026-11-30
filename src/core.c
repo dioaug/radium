@@ -16,6 +16,7 @@
 #include "ui/errors.h"
 #include "config.h"
 #include "util.h"
+#include "hotreload.h"
 #include "../lib/dynarray/dynarray.h"
 #ifdef XINERAMA
 #include <X11/extensions/Xinerama.h>
@@ -1654,7 +1655,10 @@ int
 run(void)
 {
 	XEvent ev;
-	struct pollfd pfd = { .fd = ConnectionNumber(dpy), .events = POLLIN };
+	struct pollfd pfd[] = {
+		{ .fd = ConnectionNumber(dpy), .events = POLLIN },
+		{ .fd = hotreload_fd(), .events = POLLIN },
+	};
 	int timeout;
 
 	/* main event loop */
@@ -1662,7 +1666,8 @@ run(void)
 	while (running && !reloading) {
 		timeout = ui_bar_runupdateintervals();
 		if (!XPending(dpy)) {
-			poll(&pfd, 1, timeout);
+			if (poll(pfd, LENGTH(pfd), timeout) > 0 && pfd[1].revents & POLLIN && hotreload_saved())
+				reloading = 1;
 			continue;
 		}
 		XNextEvent(dpy, &ev);

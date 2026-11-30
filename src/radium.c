@@ -10,17 +10,28 @@
 #include <sys/wait.h>
 #include <time.h>
 #include "core.h"
+#include "hotreload.h"
+#include "ui/bar/bar.h"
 #include "ui/errors.h"
 #include "lua/lua.h"
 
 static void
 reloadconfig(const char *config)
 {
+	static int checkerror = -1;
 	Tag old[MAXTAGS];
 	unsigned int n;
 
-	if (!rlua_check(config))
+	ui_bar_hold(1);
+	ui_errors_hold(1);
+	ui_errors_remove(checkerror);
+	checkerror = -1;
+	if (!rlua_check(config)) {
+		checkerror = ui_errors_count() - 1;
+		ui_errors_hold(0);
+		ui_bar_hold(0);
 		return;
+	}
 	n = unloadconfig(old);
 	rlua_cleanup();
 	rlua_init(config);
@@ -31,6 +42,7 @@ int
 main(int argc, char *argv[])
 {
 	const char *config = NULL;
+	char *path;
 
 	if (argc == 2 && !strcmp("-v", argv[1]))
 		die("radium-"VERSION);
@@ -53,6 +65,9 @@ main(int argc, char *argv[])
 	rlua_startup();
 	if (ui_errors_count())
 		ui_errors_toggle(selmon);
+	path = rlua_configpath(config);
+	hotreload_setup(path);
+	free(path);
 	while (run())
 		reloadconfig(config);
 	cleanup();

@@ -11,6 +11,7 @@
 
 void rlua_init(const char *config); /* NULL for ~/.config/radium/init.lua */
 int rlua_check(const char *config);
+char *rlua_configpath(const char *config);
 int rlua_loading(void);
 void rlua_startup(void);
 void rlua_keybind(const Arg *arg);

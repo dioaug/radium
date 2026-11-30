@@ -69,7 +69,7 @@ pushconfigpath(lua_State *L, const char *config)
 void
 rlua_init(const char *config)
 {
-	const char *path, *slash;
+	const char *path, *slash, *dir;
 
 	if (!(state = luaL_newstate()))
 		die("radium: cannot create the Lua state");
@@ -87,9 +87,14 @@ rlua_init(const char *config)
 	if (!(path = pushconfigpath(state, config)))
 		return;
 	if ((slash = strrchr(path, '/')))
-		lua_pushlstring(state, path, slash - path + 1);
+		dir = lua_pushlstring(state, path, slash - path + 1);
 	else
-		lua_pushliteral(state, "./");
+		dir = lua_pushliteral(state, "./");
+	lua_getglobal(state, "package");
+	lua_getfield(state, -1, "path");
+	lua_pushfstring(state, "%s?.lua;%s?/init.lua;%s", dir, dir, lua_tostring(state, -1));
+	lua_setfield(state, -3, "path");
+	lua_pop(state, 2);
 	lua_setfield(state, LUA_REGISTRYINDEX, CONFIGDIR);
 	loading = 1;
 	if (luaL_loadfile(state, path) != LUA_OK || lua_pcall(state, 0, 0, 0) != LUA_OK)
@@ -111,6 +116,19 @@ rlua_check(const char *config)
 		ui_errors_add(NULL, "%s", lua_tostring(state, -1));
 	lua_settop(state, base);
 	return ok;
+}
+
+char *
+rlua_configpath(const char *config)
+{
+	const char *path;
+	char *copy = NULL;
+	int base = lua_gettop(state);
+
+	if ((path = pushconfigpath(state, config)) && !(copy = strdup(path)))
+		die("strdup:");
+	lua_settop(state, base);
+	return copy;
 }
 
 int
