@@ -10,6 +10,7 @@
 #include "lua_core.h"
 #include "lua_keybinds.h"
 #include "lua_layouts.h"
+#include "lua_modes.h"
 #include "lua_windows.h"
 
 static int
@@ -95,6 +96,8 @@ luaopen_radium(lua_State *L)
 	};
 
 	luaL_newlib(L, funcs);
+	luaL_requiref(L, "radium.modes", luaopen_radium_modes, 0);
+	lua_setfield(L, -2, "modes");
 	luaL_requiref(L, "radium.windows", luaopen_radium_windows, 0);
 	lua_setfield(L, -2, "windows");
 	lua_newtable(L);

@@ -3,6 +3,7 @@
 #include <lua.h>
 #include <lauxlib.h>
 
+#include "../layouts.h"
 #include "../ui/bar/bar.h"
 #include "../ui/bar/modules/tags.h"
 #include "../ui/bar/modules/wintitle.h"
@@ -31,8 +32,9 @@ static int
 modules_tags(lua_State *L)
 {
 	const char *at, *id;
+	const Layout *mode;
 	Module *mod;
-	int i, n, idtype, titletype, layouttype;
+	int i, n, idtype, titletype, layouttype, modetype;
 
 	luaL_checktype(L, 1, LUA_TTABLE);
 	lua_settop(L, 1);
@@ -58,7 +60,9 @@ modules_tags(lua_State *L)
 			idtype = lua_getfield(L, 6, "id");
 			titletype = lua_getfield(L, 6, "title");
 			layouttype = lua_getfield(L, 6, "layout");
+			modetype = lua_getfield(L, 6, "mode");
 			id = idtype == LUA_TSTRING ? lua_tostring(L, 7) : NULL;
+			mode = modetype == LUA_TSTRING ? getmode(lua_tostring(L, 10)) : NULL;
 			if (idtype == LUA_TNIL)
 				ui_errors_add(at, "Failed to create tag number %d, it has no **id**", i);
 			else if (!id || !id[0])
@@ -67,10 +71,14 @@ modules_tags(lua_State *L)
 				ui_errors_add(at, "Failed to create tag **%s**, its **title** must be a string", id);
 			else if (layouttype != LUA_TNIL && layouttype != LUA_TSTRING)
 				ui_errors_add(at, "Failed to create tag **%s**, its **layout** must be a string", id);
+			else if (modetype != LUA_TNIL && modetype != LUA_TSTRING)
+				ui_errors_add(at, "Failed to create tag **%s**, its **mode** must be a string", id);
 			else if (tagindex(id) >= 0)
 				ui_errors_add(at, "Failed to create tag **%s**, another tag has the same id", id);
-			else if (!addtag(id, titletype == LUA_TSTRING ? lua_tostring(L, 8) : id, layouttype == LUA_TSTRING ? lua_tostring(L, 9) : NULL))
+			else if (!addtag(id, titletype == LUA_TSTRING ? lua_tostring(L, 8) : id, layouttype == LUA_TSTRING ? lua_tostring(L, 9) : NULL, mode))
 				ui_errors_add(at, "Failed to create tag **%s**, radium can't have more than %d tags", id, MAXTAGS);
+			else if (modetype == LUA_TSTRING && !mode)
+				ui_errors_add(at, "Cannot use the mode **%s** on tag **%s**, no mode has that id", lua_tostring(L, 10), id);
 		}
 		if (!ntags)
 			ui_errors_add(at, "No tags were created, so radium uses its default ones");

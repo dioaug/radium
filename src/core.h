@@ -17,6 +17,7 @@
 #define HEIGHT(X)               ((X)->h + 2 * (X)->bw)
 #define MAXTAGS                 31
 #define TAGMASK                 ((1u << ntags) - 1)
+#define LAYOUT(M)               ((M)->mode ? (M)->mode : (M)->lt[(M)->sellt])
 #define OPAQUE                  0xffU
 
 /* enums */
@@ -76,6 +77,7 @@ typedef struct {
 	const char *name;
 	const char *symbol;
 	void (*arrange)(Monitor *);
+	int layer;
 } Layout;
 
 typedef struct Pertag Pertag;
@@ -103,6 +105,7 @@ struct Monitor {
 	Window peekwin[2];
 	ClayPointer barpointer; /* the pointer on the bar, for its hover styles */
 	const Layout *lt[2];
+	const Layout *mode;
 	Pertag *pertag;
 };
 
@@ -119,6 +122,7 @@ typedef struct {
 	char *id;
 	char *title;
 	char *layout;
+	const Layout *mode;
 } Tag;
 
 /* function declarations */
@@ -229,9 +233,10 @@ void tagmon(const Arg *arg);
 void quit(const Arg *arg);
 void reload(const Arg *arg);
 void toggletag(const Arg *arg);
+void togglemode(const Arg *arg);
 void toggleview(const Arg *arg);
 void viewtag(const Arg *arg);
-int addtag(const char *id, const char *title, const char *layout);
+int addtag(const char *id, const char *title, const char *layout, const Layout *mode);
 void cleartags(void);
 int tagindex(const char *id);
 void movemouse(const Arg *arg);

@@ -41,18 +41,23 @@ const float mfact     = 0.50; /* factor of master area size [0.05..0.95] */
 const int nmaster     = 1;    /* number of clients in master area */
 const int resizehints = 1;    /* 1 means respect size hints in tiled resizals */
 const int lockfullscreen = 1; /* 1 will force focus on the fullscreen window */
-const float carouselfact  = 0.80; /* width of the selected window in the carousel layout [0.05..0.95] */
+const float carouselfact  = 0.80; /* width of the selected window in carousel mode [0.05..0.95] */
 const float carouselscale = 0.80; /* size of the windows on its sides, relative to it */
-const unsigned int carouselgap = 40; /* space between the windows in the carousel layout, gappx if it's bigger */
+const unsigned int carouselgap = 40; /* space between the windows in carousel mode, gappx if it's bigger */
 
 const Layout layouts[] = {
 	/* id         name          symbol    arrange function */
 	{ "spiral",   "Spiral",     "",       spiral },    /* first entry is default */
 	{ "floating", "Floating",   "",       NULL },    /* no layout function means floating behavior */
-	{ "monocle",  "Monocle",    "",       monocle },
-	{ "carousel", "Carousel",   "",       carousel },
 };
 const unsigned int nlayouts = LENGTH(layouts);
+
+const Layout modes[] = {
+	/* id          name          symbol    arrange function   layer */
+	{ "maximized", "Maximized",  "",       maximized,         0 },
+	{ "carousel",  "Carousel",   "",       carousel,          0 },
+};
+const unsigned int nmodes = LENGTH(modes);
 
 /* key definitions */
 #define TAGKEYS(KEY,TAG) \
@@ -90,7 +95,7 @@ const Key defaultkeybinds[] = {
 	{ MODKEY,                       XK_t,      setlayout,      {.v = &layouts[0]} },
 	//{ MODKEY,                       XK_f,      togglefullscr,  {0} },
 	{ MODKEY,                       XK_f,      togglecreatefconly,  {0} },
-	{ MODKEY,                       XK_m,      setlayout,      {.v = &layouts[2]} },
+	{ MODKEY,                       XK_m,      togglemode,     {.v = &modes[0]} },
 	{ MODKEY,                       XK_space,  togglefloating, {0} },
 	{ MODKEY,                       XK_0,      view,           {.ui = (unsigned int)~0 } },
 	{ MODKEY|ShiftMask,             XK_0,      tag,            {.ui = (unsigned int)~0 } },

@@ -4,6 +4,7 @@
 ---@field bar radium.bar
 ---@field keybinds radium.keybinds|radium.keybinds.api
 ---@field layouts radium.layouts|radium.layouts.api
+---@field modes radium.modes
 ---@field preferences radium.preferences
 ---@field windows radium.windows
 local radium = {}

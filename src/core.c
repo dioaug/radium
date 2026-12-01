@@ -102,6 +102,7 @@ struct Pertag {
 	float mfacts[MAXTAGS + 1]; /* mfacts per tag */
 	unsigned int sellts[MAXTAGS + 1]; /* selected layouts */
 	const Layout *ltidxs[MAXTAGS + 1][2]; /* matrix of tags and layouts indexes  */
+	unsigned int modes[MAXTAGS + 1];
 	int showbars[MAXTAGS + 1]; /* display bar for the current tag */
 	Client *sel[MAXTAGS + 1]; /* selected client */
 	int createfconly[MAXTAGS + 1]; /* display bar for the current tag */
@@ -109,13 +110,14 @@ struct Pertag {
 
 /* function implementations */
 int
-addtag(const char *id, const char *title, const char *layout)
+addtag(const char *id, const char *title, const char *layout, const Layout *mode)
 {
 	if (ntags >= MAXTAGS || tagindex(id) >= 0)
 		return 0;
 	tags[ntags].id = estrdup(id);
 	tags[ntags].title = estrdup(title);
 	tags[ntags].layout = layout ? estrdup(layout) : NULL;
+	tags[ntags].mode = mode;
 	ntags++;
 	return 1;
 }
@@ -128,6 +130,7 @@ pertagdefaults(Pertag *p, unsigned int i)
 	p->sellts[i] = 0;
 	p->ltidxs[i][0] = taglayout(i);
 	p->ltidxs[i][1] = &layouts[1 % nlayouts];
+	p->modes[i] = i && i <= ntags && tags[i - 1].mode ? 1u << (tags[i - 1].mode - modes) : 0;
 	p->showbars[i] = showbar;
 	p->sel[i] = NULL;
 	p->createfconly[i] = 0;
@@ -164,7 +167,7 @@ applyconfig(Tag *old, unsigned int n)
 	ui_bar_setup();
 	if (!ntags)
 		for (i = 0; i < ndefaulttags; i++)
-			addtag(defaulttags[i], defaulttags[i], NULL);
+			addtag(defaulttags[i], defaulttags[i], NULL, NULL);
 	for (i = 0; i < n; i++)
 		map[i] = tagindex(old[i].id);
 	for (m = mons; m; m = m->next) {
@@ -185,6 +188,7 @@ applyconfig(Tag *old, unsigned int n)
 			m->pertag->sellts[j + 1] = p.sellts[i + 1];
 			m->pertag->ltidxs[j + 1][0] = p.ltidxs[i + 1][0];
 			m->pertag->ltidxs[j + 1][1] = p.ltidxs[i + 1][1];
+			m->pertag->modes[j + 1] = p.modes[i + 1];
 			m->pertag->showbars[j + 1] = p.showbars[i + 1];
 			m->pertag->sel[j + 1] = p.sel[i + 1];
 			m->pertag->createfconly[j + 1] = p.createfconly[i + 1];
@@ -200,6 +204,7 @@ applyconfig(Tag *old, unsigned int n)
 		m->sellt = m->pertag->sellts[cur];
 		m->lt[m->sellt] = m->pertag->ltidxs[cur][m->sellt];
 		m->lt[m->sellt ^ 1] = m->pertag->ltidxs[cur][m->sellt ^ 1];
+		m->mode = topmode(m->pertag->modes[cur]);
 		m->pertag->showbars[cur] = m->showbar;
 		for (c = m->clients; c; c = c->next)
 			if (!(c->tags = retagmask(c->tags, map, n)))
@@ -290,7 +295,7 @@ applysizehints(Client *c, int *x, int *y, int *w, int *h, int *bw, int interact)
 		*h = ui_bar.dimensions.height;
 	if (*w < ui_bar.dimensions.height)
 		*w = ui_bar.dimensions.height;
-	if (resizehints || c->isfloating || !c->mon->lt[c->mon->sellt]->arrange) {
+	if (resizehints || c->isfloating || !LAYOUT(c->mon)->arrange) {
 		if (!c->hintsvalid)
 			updatesizehints(c);
 		/* see last two sentences in ICCCM 4.1.2.3 */
@@ -345,13 +350,13 @@ arrangemon(Monitor *m)
 {
 	Client *c;
 
-	strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, sizeof m->ltsymbol);
-	if (m->lt[m->sellt]->arrange != carousel) {
+	strncpy(m->ltsymbol, LAYOUT(m)->symbol, sizeof m->ltsymbol);
+	if (LAYOUT(m)->arrange != carousel) {
 		carouselpeek(m, 0, NULL);
 		carouselpeek(m, 1, NULL);
 	}
-	if (m->lt[m->sellt]->arrange)
-		m->lt[m->sellt]->arrange(m);
+	if (LAYOUT(m)->arrange)
+		LAYOUT(m)->arrange(m);
 	else
 		/* <>< case; rather than providing an arrange function and upsetting other logic that tests for its presence, simply add borders here */
 		for (c = selmon->clients; c; c = c->next)
@@ -453,6 +458,7 @@ cleanup(void)
 
 	view(&a);
 	selmon->lt[selmon->sellt] = &foo;
+	selmon->mode = NULL;
 	for (m = mons; m; m = m->next)
 		while (m->stack)
 			unmanage(m->stack, 0);
@@ -603,7 +609,7 @@ configurerequest(XEvent *e)
 	if ((c = wintoclient(ev->window))) {
 		if (ev->value_mask & CWBorderWidth)
 			c->bw = ev->border_width;
-		else if (c->isfloating || !selmon->lt[selmon->sellt]->arrange) {
+		else if (c->isfloating || !LAYOUT(selmon)->arrange) {
 			m = c->mon;
 			if (ev->value_mask & CWX) {
 				c->oldx = c->x;
@@ -665,6 +671,7 @@ createmon(void)
 
 	m->lt[0] = m->pertag->ltidxs[1][0];
 	m->lt[1] = m->pertag->ltidxs[1][1];
+	m->mode = topmode(m->pertag->modes[1]);
 	strncpy(m->ltsymbol, m->lt[0]->symbol, sizeof m->ltsymbol);
 	return m;
 }
@@ -777,7 +784,7 @@ focus(Client *c)
 	}
 	selmon->sel = c;
 	selmon->pertag->sel[selmon->pertag->curtag] = c;
-	if (selmon->lt[selmon->sellt]->arrange == monocle || selmon->lt[selmon->sellt]->arrange == carousel)
+	if (LAYOUT(selmon)->arrange == maximized || LAYOUT(selmon)->arrange == carousel)
 		arrangemon(selmon);
 	ui_bar_drawall();
 }
@@ -790,7 +797,7 @@ focusdir(const Arg *arg)
 	if (!s)
 		return;
 
-	if (selmon->lt[selmon->sellt]->arrange == carousel && !s->isfloating) {
+	if (LAYOUT(selmon)->arrange == carousel && !s->isfloating) {
 		carouselsides(s, &l, &r);
 		if ((f = arg->i == 0 || arg->i == 3 ? l : r)) {
 			focus(f);
@@ -799,7 +806,7 @@ focusdir(const Arg *arg)
 		return;
 	}
 
-	if (selmon->lt[selmon->sellt]->arrange == monocle) {
+	if (LAYOUT(selmon)->arrange == maximized) {
 		int d;
 		switch (arg->i) {
 		case 0:
@@ -1268,9 +1275,9 @@ movemouse(const Arg *arg)
 				ny = selmon->wy;
 			else if (abs((selmon->wy + selmon->wh) - (ny + HEIGHT(c))) < snap)
 				ny = selmon->wy + selmon->wh - HEIGHT(c);
-			if (!selmon->lt[selmon->sellt]->arrange || c->isfloating)
+			if (!LAYOUT(selmon)->arrange || c->isfloating)
 				resize(c, nx, ny, c->w, c->h, c->bw, 1);
-			else if (selmon->lt[selmon->sellt]->arrange || !c->isfloating) {
+			else if (LAYOUT(selmon)->arrange || !c->isfloating) {
 				if ((m = recttomon(ev.xmotion.x_root, ev.xmotion.y_root, 1, 1)) != selmon) {
 					sendmon(c, m);
 					selmon = m;
@@ -1295,7 +1302,7 @@ movemouse(const Arg *arg)
 				if (cc) {
 					Client *cl1, *cl2, ocl1;
 					
-					if (!selmon->lt[selmon->sellt]->arrange) return;
+					if (!LAYOUT(selmon)->arrange) return;
 
 					cl1 = c;
 					cl2 = cc;
@@ -1356,7 +1363,7 @@ placedir(const Arg *arg)
 	next = s->next;
 	if (!next)
 		next = s->mon->clients;
-	if (s->mon->lt[s->mon->sellt]->arrange == carousel) {
+	if (LAYOUT(s->mon)->arrange == carousel) {
 		carouselsides(s, &l, &r);
 		f = arg->i == 0 || arg->i == 3 ? l : r;
 	} else for (c = next; c != s; c = next) {
@@ -1589,11 +1596,11 @@ resizemouse(const Arg *arg)
 			if (c->mon->wx + nw >= selmon->wx && c->mon->wx + nw <= selmon->wx + selmon->ww
 			&& c->mon->wy + nh >= selmon->wy && c->mon->wy + nh <= selmon->wy + selmon->wh)
 			{
-				if (!c->isfloating && selmon->lt[selmon->sellt]->arrange
+				if (!c->isfloating && LAYOUT(selmon)->arrange
 				&& (abs(nw - c->w) > snap || abs(nh - c->h) > snap))
 					togglefloating(NULL);
 			}
-			if (!selmon->lt[selmon->sellt]->arrange || c->isfloating) {
+			if (!LAYOUT(selmon)->arrange || c->isfloating) {
 				bw = c->bw;
 				nx = x1;
 				ny = y1;
@@ -1652,11 +1659,11 @@ restack(Monitor *m)
 	ui_bar_draw(m);
 	if (!m->sel)
 		return;
-	if (m->sel->isfloating || !m->lt[m->sellt]->arrange) {
+	if (m->sel->isfloating || !LAYOUT(m)->arrange) {
 		XRaiseWindow(dpy, m->sel->win);
 		updateresizewin(m->sel);
 	}
-	if (m->lt[m->sellt]->arrange) {
+	if (LAYOUT(m)->arrange) {
 		wc.stack_mode = Below;
 		wc.sibling = m->barwin;
 		for (c = m->stack; c; c = c->snext)
@@ -1665,7 +1672,7 @@ restack(Monitor *m)
 				wc.sibling = c->win;
 			}
 	}
-	if (m->lt[m->sellt]->arrange == carousel)
+	if (LAYOUT(m)->arrange == carousel)
 		for (i = 0; i < LENGTH(m->peek); i++)
 			carouselpeek(m, i, m->peek[i]);
 	XSync(dpy, False);
@@ -1877,7 +1884,7 @@ setup(void)
 	// 	die("no fonts could be loaded.");
 	if (!ntags)
 		for (i = 0; i < ndefaulttags; i++)
-			addtag(defaulttags[i], defaulttags[i], NULL);
+			addtag(defaulttags[i], defaulttags[i], NULL, NULL);
 	if (!keybinds)
 		setkeybinds(NULL);
 	updategeom();
@@ -2022,11 +2029,13 @@ setkeybinds(Key *list)
 void
 setlayout(const Arg *arg)
 {
+	selmon->pertag->modes[selmon->pertag->curtag] = 0;
+	selmon->mode = NULL;
 	if (!arg || !arg->v || arg->v != selmon->lt[selmon->sellt])
 		selmon->sellt = selmon->pertag->sellts[selmon->pertag->curtag] ^= 1;
 	if (arg && arg->v)
 		selmon->lt[selmon->sellt] = selmon->pertag->ltidxs[selmon->pertag->curtag][selmon->sellt] = (Layout *)arg->v;
-	strncpy(selmon->ltsymbol, selmon->lt[selmon->sellt]->symbol, sizeof selmon->ltsymbol);
+	strncpy(selmon->ltsymbol, LAYOUT(selmon)->symbol, sizeof selmon->ltsymbol);
 	if (selmon->sel)
 		arrange(selmon);
 	else
@@ -2039,7 +2048,7 @@ setmfact(const Arg *arg)
 {
 	float f;
 
-	if (!arg || !selmon->lt[selmon->sellt]->arrange)
+	if (!arg || !LAYOUT(selmon)->arrange)
 		return;
 	f = arg->f < 1.0 ? arg->f + selmon->mfact : arg->f - 1.0;
 	if (f < 0.05 || f > 0.95)
@@ -2070,7 +2079,7 @@ showhide(Client *c)
 	if (ISVISIBLE(c)) {
 		/* show clients top down */
 		XMoveWindow(dpy, c->win, c->x, c->y);
-		if ((!c->mon->lt[c->mon->sellt]->arrange || c->isfloating) && !c->isfullscreen)
+		if ((!LAYOUT(c->mon)->arrange || c->isfloating) && !c->isfullscreen)
 			resize(c, c->x, c->y, c->w, c->h, c->bw, 0);
 		updateresizewin(c);
 		showhide(c->snext);
@@ -2165,6 +2174,27 @@ togglefullscr(const Arg *arg)
 }
 
 void
+togglemode(const Arg *arg)
+{
+	const Layout *mode = arg->v;
+	unsigned int i, *active = &selmon->pertag->modes[selmon->pertag->curtag];
+
+	if (selmon->mode == mode)
+		*active &= ~(1u << (mode - modes));
+	else {
+		for (i = 0; i < nmodes; i++)
+			if (modes[i].layer >= mode->layer)
+				*active &= ~(1u << i);
+		*active |= 1u << (mode - modes);
+	}
+	selmon->mode = topmode(*active);
+	if (selmon->sel)
+		arrange(selmon);
+	else
+		ui_bar_draw(selmon);
+}
+
+void
 toggletag(const Arg *arg)
 {
 	unsigned int newtags;
@@ -2212,6 +2242,7 @@ toggleview(const Arg *arg)
 		selmon->sellt = selmon->pertag->sellts[selmon->pertag->curtag];
 		selmon->lt[selmon->sellt] = selmon->pertag->ltidxs[selmon->pertag->curtag][selmon->sellt];
 		selmon->lt[selmon->sellt^1] = selmon->pertag->ltidxs[selmon->pertag->curtag][selmon->sellt^1];
+		selmon->mode = topmode(selmon->pertag->modes[selmon->pertag->curtag]);
 
 		if (selmon->showbar != selmon->pertag->showbars[selmon->pertag->curtag])
 			togglebar(NULL);
@@ -2497,7 +2528,7 @@ updateresizewin(Client *c)
 	if (!c->hintsvalid)
 		updatesizehints(c);
 	if (!hasshape || !ISVISIBLE(c) || c->isfullscreen || c->isfixed
-	|| (!c->isfloating && c->mon->lt[c->mon->sellt]->arrange)) {
+	|| (!c->isfloating && LAYOUT(c->mon)->arrange)) {
 		if (c->resizewin)
 			XUnmapWindow(dpy, c->resizewin);
 		return;
@@ -2643,6 +2674,7 @@ view(const Arg *arg)
 	selmon->sellt = selmon->pertag->sellts[selmon->pertag->curtag];
 	selmon->lt[selmon->sellt] = selmon->pertag->ltidxs[selmon->pertag->curtag][selmon->sellt];
 	selmon->lt[selmon->sellt^1] = selmon->pertag->ltidxs[selmon->pertag->curtag][selmon->sellt^1];
+	selmon->mode = topmode(selmon->pertag->modes[selmon->pertag->curtag]);
 
 	if (selmon->showbar != selmon->pertag->showbars[selmon->pertag->curtag])
 		togglebar(NULL);
@@ -2758,7 +2790,7 @@ zoom(const Arg *arg)
 {
 	Client *c = selmon->sel;
 
-	if (!selmon->lt[selmon->sellt]->arrange || !c || c->isfloating)
+	if (!LAYOUT(selmon)->arrange || !c || c->isfloating)
 		return;
 	if (c == nexttiled(selmon->clients) && !(c = nexttiled(c->next)))
 		return;

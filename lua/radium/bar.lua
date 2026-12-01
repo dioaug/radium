@@ -46,6 +46,7 @@ local modules = {}
 ---@field id string Unique id used to switch to the tag
 ---@field title? string The display name, the tag will use the id if this isn't specified
 ---@field layout? radium.layoutid The tag's layout, the tag will use `radium.preferences.defaultlayout` if this isn't specified
+---@field mode? radium.modeid The mode the tag starts in
 
 ---@class radium.bar.tagsconfig
 ---@field hidevacant? boolean Hides the tags without windows, except the viewed ones

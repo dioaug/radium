@@ -35,5 +35,8 @@ extern const unsigned int carouselgap;
 extern const Layout layouts[];
 extern const unsigned int nlayouts;
 
+extern const Layout modes[];
+extern const unsigned int nmodes;
+
 extern const Key defaultkeybinds[];
 extern const unsigned int ndefaultkeybinds;

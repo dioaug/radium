@@ -108,6 +108,17 @@ getlayout(const char *id)
 	return NULL;
 }
 
+const Layout *
+getmode(const char *id)
+{
+	unsigned int i;
+
+	for (i = 0; id && i < nmodes; i++)
+		if (!strcmp(modes[i].id, id))
+			return &modes[i];
+	return NULL;
+}
+
 Client *
 peektoclient(Window w)
 {
@@ -150,6 +161,18 @@ taglayout(unsigned int i)
 	return l ? l : defaultlayout;
 }
 
+const Layout *
+topmode(unsigned int active)
+{
+	const Layout *top = NULL;
+	unsigned int i;
+
+	for (i = 0; i < nmodes; i++)
+		if (active & 1u << i && (!top || modes[i].layer > top->layer))
+			top = &modes[i];
+	return top;
+}
+
 void
 unloadlayouts(void)
 {
@@ -159,7 +182,7 @@ unloadlayouts(void)
 }
 
 void
-monocle(Monitor *m)
+maximized(Monitor *m)
 {
 	unsigned int n = 0;
 	Client *c;
