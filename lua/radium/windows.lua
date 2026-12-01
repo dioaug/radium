@@ -45,6 +45,13 @@ function selected.kill() end
 ---```
 function selected.togglefloating() end
 
+---Makes the selected window fullscreen, or takes a fullscreen one out of fullscreen.
+---
+---```lua
+---{ { "mod4" }, "f", function() radium.windows.selected.togglefullscreen() end }
+---```
+function selected.togglefullscreen() end
+
 ---Moves the selected window to the tag with that id, taking it off the tags it was on.
 ---Does nothing if the tag doesn't exist.
 ---

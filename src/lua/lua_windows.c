@@ -56,6 +56,14 @@ selected_togglefloating(lua_State *L)
 }
 
 static int
+selected_togglefullscreen(lua_State *L)
+{
+	if (selmon)
+		togglefullscr(&(Arg){0});
+	return 0;
+}
+
+static int
 selected_movetotag(lua_State *L)
 {
 	int i = tagindex(luaL_checkstring(L, 1));
@@ -83,6 +91,7 @@ luaopen_radium_windows(lua_State *L)
 		{ "placedir", selected_placedir },
 		{ "kill", selected_kill },
 		{ "togglefloating", selected_togglefloating },
+		{ "togglefullscreen", selected_togglefullscreen },
 		{ "movetotag", selected_movetotag },
 		{ "toggletag", selected_toggletag },
 		{ NULL, NULL }
