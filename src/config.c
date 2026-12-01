@@ -55,7 +55,7 @@ const unsigned int nlayouts = LENGTH(layouts);
 const Layout modes[] = {
 	/* id          name          symbol    arrange function   layer */
 	{ "maximized", "Maximized",  "",       maximized,         0 },
-	{ "carousel",  "Carousel",   "",       carousel,          0 },
+	{ "carousel",  "Carousel",   "",       carousel,          1 },
 };
 const unsigned int nmodes = LENGTH(modes);
 
