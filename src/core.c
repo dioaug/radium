@@ -1246,6 +1246,7 @@ movemouse(const Arg *arg)
 	Monitor *m;
 	XEvent ev;
 	Time lasttime = 0;
+	int carouselswapped = 0;
 
 	if (!(c = selmon->sel))
 		return;
@@ -1296,6 +1297,7 @@ movemouse(const Arg *arg)
 					if (cc == 0) break;
 					if(
 					cc != c && !cc->isfloating && ISVISIBLE(cc) &&
+					(LAYOUT(c->mon)->arrange != carousel || cc == c->mon->peek[0] || cc == c->mon->peek[1]) &&
 					ev.xmotion.x_root > cc->x &&
 					ev.xmotion.x_root < cc->x + cc->w &&
 					ev.xmotion.y_root > cc->y &&
@@ -1306,7 +1308,9 @@ movemouse(const Arg *arg)
 					cc = cc->next;
 				}
 
-				if (cc) {
+				if (!cc)
+					carouselswapped = 0;
+				else if (!carouselswapped) {
 					Client *cl1, *cl2, ocl1;
 					
 					if (!LAYOUT(selmon)->arrange) return;
@@ -1334,6 +1338,7 @@ movemouse(const Arg *arg)
 					focus(c);
 					
 					arrange(cl1->mon);
+					carouselswapped = LAYOUT(cl1->mon)->arrange == carousel;
 				}
 			}
 			break;
