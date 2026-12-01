@@ -17,6 +17,7 @@ const int showbar            = 1;        /* 0 means no bar */
 const int topbar             = 1;        /* 0 means bottom bar */
 const int titlemaxlength     = 60;
 const int focusonwheel       = 0;
+const unsigned int defaultmodkey = Mod4Mask;
 
 /* tagging */
 const char *defaulttags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9" }; /* used when the config creates no tags */

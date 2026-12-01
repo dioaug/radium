@@ -4,6 +4,7 @@
 #include <lauxlib.h>
 #include <xkbcommon/xkbcommon.h>
 
+#include "../config.h"
 #include "../ui/errors.h"
 #include "../../lib/dynarray/dynarray.h"
 #include "lua.h"
@@ -13,6 +14,7 @@ static const struct {
 	const char *name;
 	unsigned int mask;
 } modifiers[] = {
+	{ "mod", ModKeyMask },
 	{ "shift", ShiftMask },
 	{ "control", ControlMask },
 	{ "mod1", Mod1Mask },
@@ -24,6 +26,17 @@ static const struct {
 
 static int failed;
 
+static unsigned int
+modifier(const char *name)
+{
+	unsigned int m;
+
+	for (m = 0; m < LENGTH(modifiers); m++)
+		if (!strcasecmp(name, modifiers[m].name))
+			return modifiers[m].mask;
+	return 0;
+}
+
 static const char *
 badmodifier(lua_State *L, int idx, unsigned int *mod)
 {
@@ -33,15 +46,20 @@ badmodifier(lua_State *L, int idx, unsigned int *mod)
 	*mod = 0;
 	for (i = 1; i <= n; i++) {
 		lua_rawgeti(L, idx, i);
-		for (m = 0; m < LENGTH(modifiers); m++)
-			if (lua_type(L, -1) == LUA_TSTRING && !strcasecmp(lua_tostring(L, -1), modifiers[m].name))
-				break;
-		if (m == LENGTH(modifiers))
+		if (lua_type(L, -1) != LUA_TSTRING || !(m = modifier(lua_tostring(L, -1))))
 			return luaL_tolstring(L, -1, NULL);
-		*mod |= modifiers[m].mask;
+		*mod |= m;
 		lua_pop(L, 1);
 	}
 	return NULL;
+}
+
+static int
+samekeys(const Key *key, unsigned int mod, KeySym keysym)
+{
+	if (key->keysym != keysym)
+		return 0;
+	return rlua_loading() ? key->mod == mod : modmask(key->mod) == modmask(mod);
 }
 
 static Key *
@@ -50,7 +68,7 @@ findkeybind(Key *list, unsigned int mod, KeySym keysym)
 	size_t i;
 
 	for (i = 0; i < dynarray_length(list); i++)
-		if (list[i].mod == mod && list[i].keysym == keysym)
+		if (samekeys(&list[i], mod, keysym))
 			return &list[i];
 	return NULL;
 }
@@ -89,7 +107,7 @@ checkkeybind(lua_State *L, int idx, Key *list, const char *name, const char *at,
 	if (modstype != LUA_TTABLE)
 		ui_errors_add(at, "Failed to create %s, its modifiers must be a table", name);
 	else if (bad)
-		ui_errors_add(at, "Failed to create %s, **%s** isn't a modifier, use shift, control or mod1 to mod5", name, bad);
+		ui_errors_add(at, "Failed to create %s, **%s** isn't a modifier, use mod, shift, control or mod1 to mod5", name, bad);
 	else if (keytype == LUA_TNIL)
 		ui_errors_add(at, "Failed to create %s, it has no key", name);
 	else if (keytype != LUA_TSTRING)
@@ -173,7 +191,7 @@ keybinds_unbind(lua_State *L)
 	for (i = 0; cur && i < dynarray_length(cur); i++) {
 		if (cur[i].func != rlua_keybind && cur[i].func != rlua_boundkeybind)
 			continue;
-		if (cur[i].mod == mod && cur[i].keysym == keysym) {
+		if (samekeys(&cur[i], mod, keysym)) {
 			func = cur[i].func;
 			idx = cur[i].arg.i;
 		} else
@@ -203,6 +221,64 @@ rlua_keybinds_check(void)
 		if (cur[i].func == rlua_keybind || cur[i].func == rlua_boundkeybind)
 			return;
 	ui_errors_add(NULL, "No keybinds were created, so radium uses its default ones");
+}
+
+static int
+islua(const Key *key)
+{
+	return key->func == rlua_keybind || key->func == rlua_boundkeybind;
+}
+
+static void
+dropduplicates(lua_State *L)
+{
+	Key *list, *cur = getkeybinds();
+	size_t i, j, n = cur ? dynarray_length(cur) : 0;
+	int base = lua_gettop(L), dropped = 0;
+
+	list = dynarray_create(Key);
+	for (i = 0; i < n; i++) {
+		for (j = 0; j < i && !(islua(&cur[i]) && islua(&cur[j]) && samekeys(&cur[j], cur[i].mod, cur[i].keysym)); j++);
+		if (j == i) {
+			dynarray_push(list, cur[i]);
+			continue;
+		}
+		ui_errors_add(NULL, "Failed to create %s, %s already uses the same keys", keybindname(L, &cur[i]), keybindname(L, &cur[j]));
+		lua_getfield(L, LUA_REGISTRYINDEX, cur[i].func == rlua_keybind ? KEYBINDS : BOUNDKEYBINDS);
+		lua_pushnil(L);
+		lua_rawseti(L, -2, cur[i].arg.i);
+		dropped = 1;
+	}
+	lua_settop(L, base);
+	if (dropped)
+		setkeybinds(list);
+	else
+		dynarray_destroy(list);
+}
+
+void
+rlua_keybinds_modkey(lua_State *L)
+{
+	unsigned int mod = defaultmodkey, m;
+	int base = lua_gettop(L);
+
+	luaL_getsubtable(L, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
+	if (lua_getfield(L, -1, "radium") == LUA_TTABLE) {
+		lua_pushliteral(L, "preferences");
+		if (lua_rawget(L, -2) == LUA_TTABLE) {
+			lua_pushliteral(L, "modkey");
+			if (lua_rawget(L, -2) == LUA_TSTRING) {
+				if ((m = modifier(lua_tostring(L, -1))) && m != ModKeyMask)
+					mod = m;
+				else
+					ui_errors_add(NULL, "Cannot use **%s** as the modkey, use shift, control or mod1 to mod5", lua_tostring(L, -1));
+			} else if (!lua_isnil(L, -1))
+				ui_errors_add(NULL, "**radium.preferences.modkey** must be a string, got %s", luaL_typename(L, -1));
+		}
+	}
+	lua_settop(L, base);
+	setmodkey(mod);
+	dropduplicates(L);
 }
 
 void

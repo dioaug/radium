@@ -11,10 +11,15 @@ local radium = {}
 
 ---@class radium.preferences
 ---@field defaultlayout? radium.layoutid The layout of the tags that don't set one, `"spiral"` if this isn't specified
+---@field modkey? radium.modkey The modifier that `"mod"` stands for in keybinds, `"mod4"` (Super) if this isn't specified
 
 ---@alias radium.keybinds (radium.keybind|radium.key[])[]
 
----@alias radium.modifier "shift"|"control"|"mod1"|"mod2"|"mod3"|"mod4"|"mod5"
+---@alias radium.modifier
+---| "mod" # The modifier set by `radium.preferences.modkey`
+---| radium.modkey
+
+---@alias radium.modkey "shift"|"control"|"mod1"|"mod2"|"mod3"|"mod4"|"mod5"
 
 ---Setting `radium.keybinds` replaces the list of keybinds set before, and keeps the ones
 ---added with `radium.keybinds.bind()`. A keybind runs its function when its key is pressed

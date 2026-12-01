@@ -53,6 +53,14 @@ rlua_where(lua_State *L)
 	return lua_pushfstring(L, "%s:%d", file ? file + 1 : ar.short_src, ar.currentline);
 }
 
+static void
+checkconfig(lua_State *L)
+{
+	rlua_layouts_check(L);
+	rlua_keybinds_modkey(L);
+	rlua_keybinds_check();
+}
+
 static const char *
 pushconfigpath(lua_State *L, const char *config)
 {
@@ -85,8 +93,10 @@ rlua_init(const char *config)
 	lua_setfield(state, LUA_REGISTRYINDEX, STARTUP);
 	lua_settop(state, 0);
 
-	if (!(path = pushconfigpath(state, config)))
+	if (!(path = pushconfigpath(state, config))) {
+		checkconfig(state);
 		return;
+	}
 	if ((slash = strrchr(path, '/')))
 		dir = lua_pushlstring(state, path, slash - path + 1);
 	else
@@ -102,8 +112,7 @@ rlua_init(const char *config)
 		ui_errors_add(NULL, "%s", lua_tostring(state, -1));
 	loading = 0;
 	lua_settop(state, 0);
-	rlua_layouts_check(state);
-	rlua_keybinds_check();
+	checkconfig(state);
 }
 
 int

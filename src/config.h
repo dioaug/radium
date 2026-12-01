@@ -4,7 +4,7 @@
 
 #include "core.h"
 
-#define MODKEY Mod4Mask
+#define MODKEY ModKeyMask
 
 extern const unsigned int borderpx;
 extern const unsigned long normbordercolor;
@@ -17,6 +17,7 @@ extern const int showbar;
 extern const int topbar;
 extern const int titlemaxlength;
 extern const int focusonwheel;
+extern const unsigned int defaultmodkey;
 
 extern const char *defaulttags[];
 extern const unsigned int ndefaulttags;

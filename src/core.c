@@ -29,6 +29,7 @@ static int screen;
 static int sw, sh;           /* X display screen geometry width, height */
 static int (*xerrorxlib)(Display *, XErrorEvent *);
 static unsigned int numlockmask = 0;
+static unsigned int modkey;
 static void (*handler[LASTEvent]) (XEvent *) = {
 	[ButtonPress] = buttonpress,
 	[ButtonRelease] = buttonrelease,
@@ -1030,7 +1031,7 @@ grabbuttons(Client *c, int focused)
 			if (buttons[i].click == ClkClientWin)
 				for (j = 0; j < LENGTH(modifiers); j++)
 					XGrabButton(dpy, buttons[i].button,
-						buttons[i].mask | modifiers[j],
+						modmask(buttons[i].mask) | modifiers[j],
 						c->win, False, BUTTONMASK,
 						GrabModeAsync, GrabModeSync, None, None);
 	}
@@ -1057,7 +1058,7 @@ grabkeys(void)
 				if (keybinds[i].keysym == syms[(k - start) * skip])
 					for (j = 0; j < LENGTH(modifiers); j++)
 						XGrabKey(dpy, k,
-							keybinds[i].mod | modifiers[j],
+							modmask(keybinds[i].mod) | modifiers[j],
 							root, True,
 							GrabModeAsync, GrabModeAsync);
 		XFree(syms);
@@ -1095,7 +1096,7 @@ keypress(XEvent *e)
 	keysym = XKeycodeToKeysym(dpy, (KeyCode)ev->keycode, 0);
 	for (i = 0; i < dynarray_length(keybinds); i++)
 		if (keysym == keybinds[i].keysym
-		&& CLEANMASK(keybinds[i].mod) == CLEANMASK(ev->state)
+		&& CLEANMASK(modmask(keybinds[i].mod)) == CLEANMASK(ev->state)
 		&& keybinds[i].func) {
 			keybinds[i].func(&(keybinds[i].arg));
 			return;
@@ -1217,6 +1218,12 @@ maprequest(XEvent *e)
 		return;
 	if (!wintoclient(ev->window))
 		manage(ev->window, &wa);
+}
+
+unsigned int
+modmask(unsigned int mask)
+{
+	return mask & ModKeyMask ? (mask & ~ModKeyMask) | modkey : mask;
 }
 
 void
@@ -1715,7 +1722,7 @@ runbuttons(unsigned int click, const Arg *arg, unsigned int button, unsigned int
 
 	for (i = 0; i < LENGTH(buttons); i++)
 		if (click == buttons[i].click && buttons[i].func && buttons[i].button == button
-		&& CLEANMASK(buttons[i].mask) == CLEANMASK(state)) {
+		&& CLEANMASK(modmask(buttons[i].mask)) == CLEANMASK(state)) {
 			buttons[i].func(arg && buttons[i].arg.i == 0 ? arg : &buttons[i].arg);
 			n++;
 		}
@@ -2024,6 +2031,23 @@ setkeybinds(Key *list)
 			dynarray_push_rval(keybinds, defaultkeybinds[i]);
 	if (mons)
 		grabkeys();
+}
+
+void
+setmodkey(unsigned int mask)
+{
+	Monitor *m;
+	Client *c;
+
+	if (mask == modkey)
+		return;
+	modkey = mask;
+	if (!mons)
+		return;
+	grabkeys();
+	for (m = mons; m; m = m->next)
+		for (c = m->clients; c; c = c->next)
+			grabbuttons(c, c == selmon->sel);
 }
 
 void

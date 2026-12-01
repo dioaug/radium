@@ -19,6 +19,7 @@
 #define TAGMASK                 ((1u << ntags) - 1)
 #define LAYOUT(M)               ((M)->mode ? (M)->mode : (M)->lt[(M)->sellt])
 #define OPAQUE                  0xffU
+#define ModKeyMask              (1 << 16)
 
 /* enums */
 enum { CurNormal, CurResizeTL, CurResizeT, CurResizeTR, CurResizeR,
@@ -163,6 +164,7 @@ void leavenotify(XEvent *e);
 void manage(Window w, XWindowAttributes *wa);
 void mappingnotify(XEvent *e);
 void maprequest(XEvent *e);
+unsigned int modmask(unsigned int mask);
 void motionnotify(XEvent *e);
 Client *nexttiled(Client *c);
 void pop(Client *c);
@@ -183,6 +185,7 @@ void setdesktopnames(void);
 void setfocus(Client *c);
 void setfullscreen(Client *c, int fullscreen);
 void setkeybinds(Key *list);
+void setmodkey(unsigned int mask);
 void setnumdesktops(void);
 void setrootbackground(void);
 void setviewport(void);
