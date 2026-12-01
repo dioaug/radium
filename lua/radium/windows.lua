@@ -37,6 +37,14 @@ function selected.placedir(direction) end
 ---```
 function selected.kill() end
 
+---Makes the selected window float, or puts a floating one back in the layout.
+---Fullscreen windows are left alone, and fixed-size windows always float.
+---
+---```lua
+---{ { "mod4" }, "space", function() radium.windows.selected.togglefloating() end }
+---```
+function selected.togglefloating() end
+
 ---Moves the selected window to the tag with that id, taking it off the tags it was on.
 ---Does nothing if the tag doesn't exist.
 ---
