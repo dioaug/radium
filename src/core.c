@@ -57,7 +57,6 @@ Cur *cursor[CurLast];
 Monitor *mons, *selmon;
 static Window root, wmcheckwin;
 
-static int useargb = 0;
 static int hasshape;
 static const int edgecursor[16] = {
 	[EdgeTop|EdgeLeft] = CurResizeTL,
@@ -2793,7 +2792,6 @@ xinitvisual()
 {
 	XVisualInfo *infos;
 	int nitems;
-	int i;
 
 	XVisualInfo tpl = {
 		.screen = screen,
