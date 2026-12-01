@@ -15,7 +15,7 @@
 #include "../config.h"
 
 static const int ui_errors_winw = 550;
-static const int ui_errors_winh = 350;
+static const int ui_errors_maxh = 350;
 
 static const unsigned long ui_errors_bgpixel = 0xff1a1a1a;
 static const unsigned long ui_errors_borderpixel = 0xffff4070;
@@ -54,7 +54,7 @@ typedef struct {
 } Error;
 
 static Error *ui_errors_errors;
-static int ui_errors_nerrors;
+static int ui_errors_nerrors, ui_errors_h;
 static Window ui_errors_win;
 static ClayPointer ui_errors_pointer;
 static int ui_errors_isvisible, ui_errors_dragging, ui_errors_held;
@@ -86,7 +86,7 @@ ui_errors_layout(void)
 		? floorf(ui_errors_scroll * (ui_errors_track.height - ui_errors_handleh) / (ui_errors_contenth - ui_errors_viewh))
 		: 0;
 
-	clay_layout_begin(&ui_errors_pointer, (Clay_Dimensions){ ui_errors_winw - 2 * borderpx, ui_errors_winh - 2 * borderpx });
+	clay_layout_begin(&ui_errors_pointer, (Clay_Dimensions){ ui_errors_winw - 2 * borderpx, ui_errors_h - 2 * borderpx });
 	CLAY(CLAY_ID("errors"), {
 		.layout = {
 			.sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) },
@@ -162,9 +162,14 @@ ui_errors_measure(void)
 	Clay_BoundingBox t = Clay_GetElementData(CLAY_ID("errorstrack")).boundingBox;
 	float v = Clay_GetElementData(CLAY_ID("errorslist")).boundingBox.height;
 	float c = Clay_GetElementData(CLAY_ID("errorsrows")).boundingBox.height;
+	int h = MIN(ui_errors_maxh, ui_errors_h + (int)ceilf(c - v));
 
-	if (v == ui_errors_viewh && c == ui_errors_contenth && t.y == ui_errors_track.y && t.height == ui_errors_track.height)
+	if (h == ui_errors_h && v == ui_errors_viewh && c == ui_errors_contenth && t.y == ui_errors_track.y && t.height == ui_errors_track.height)
 		return 0;
+	if (h != ui_errors_h) {
+		ui_errors_h = h;
+		XResizeWindow(dpy, ui_errors_win, ui_errors_winw - 2 * borderpx, ui_errors_h - 2 * borderpx);
+	}
 	ui_errors_viewh = v;
 	ui_errors_contenth = c;
 	ui_errors_track = t;
@@ -212,7 +217,7 @@ ui_errors_draw(void)
 		cmds = ui_errors_layout();
 	drw_clear(drw);
 	ui_errors_render(cmds);
-	drw_map(drw, ui_errors_win, 0, 0, ui_errors_winw - 2 * borderpx, ui_errors_winh - 2 * borderpx);
+	drw_map(drw, ui_errors_win, 0, 0, ui_errors_winw - 2 * borderpx, ui_errors_h - 2 * borderpx);
 }
 
 static void
@@ -238,8 +243,9 @@ ui_errors_setup(void)
 	};
 	XClassHint ch = {"errors", "radium"};
 
+	ui_errors_h = ui_errors_maxh;
 	ui_errors_win = XCreateWindow(dpy, DefaultRootWindow(dpy), 0, 0,
-		ui_errors_winw - 2 * borderpx, ui_errors_winh - 2 * borderpx, borderpx, depth, InputOutput, visual, CWOverrideRedirect|CWBackPixel|CWBorderPixel|CWColormap|CWEventMask, &wa);
+		ui_errors_winw - 2 * borderpx, ui_errors_h - 2 * borderpx, borderpx, depth, InputOutput, visual, CWOverrideRedirect|CWBackPixel|CWBorderPixel|CWColormap|CWEventMask, &wa);
 	XSetClassHint(dpy, ui_errors_win, &ch);
 }
 
@@ -378,7 +384,8 @@ ui_errors_toggle(Monitor *m)
 	if (ui_errors_isvisible)
 		XUnmapWindow(dpy, ui_errors_win);
 	else {
-		XMoveWindow(dpy, ui_errors_win, m->mx + (m->mw - ui_errors_winw) / 2, m->my + (m->mh - ui_errors_winh) / 2);
+		XMoveWindow(dpy, ui_errors_win, m->mx + (m->mw - ui_errors_winw) / 2, m->my + (m->mh - ui_errors_maxh) / 2);
+		ui_errors_draw();
 		XMapRaised(dpy, ui_errors_win);
 	}
 	ui_errors_isvisible = !ui_errors_isvisible;
