@@ -32,6 +32,7 @@ extern const int lockfullscreen;
 extern const float carouselfact;
 extern const float carouselscale;
 extern const unsigned int carouselgap;
+extern const int defaultresizestep;
 
 extern const Layout layouts[];
 extern const unsigned int nlayouts;

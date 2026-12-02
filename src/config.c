@@ -45,6 +45,7 @@ const int lockfullscreen = 1; /* 1 will force focus on the fullscreen window */
 const float carouselfact  = 0.80; /* width of the selected window in carousel mode [0.05..0.95] */
 const float carouselscale = 0.80; /* size of the windows on its sides, relative to it */
 const unsigned int carouselgap = 40; /* space between the windows in carousel mode, gappx if it's bigger */
+const int defaultresizestep = 50;
 
 const Layout layouts[] = {
 	/* id         name          symbol    arrange function */
@@ -85,8 +86,10 @@ const Key defaultkeybinds[] = {
 	{ MODKEY|ShiftMask,             XK_Up,     placedir,       {.i = 2 } }, // up
 	{ MODKEY|ShiftMask,             XK_Down,   placedir,       {.i = 3 } }, // down
 
-	{ MODKEY|ControlMask,           XK_h,      setmfact,       {.f = -0.05} },
-	{ MODKEY|ControlMask,           XK_l,      setmfact,       {.f = +0.05} },
+	{ MODKEY|ControlMask,           XK_h,      resizedir,      {.i = 0 } }, // left
+	{ MODKEY|ControlMask,           XK_l,      resizedir,      {.i = 1 } }, // right
+	{ MODKEY|ControlMask,           XK_k,      resizedir,      {.i = 2 } }, // up
+	{ MODKEY|ControlMask,           XK_j,      resizedir,      {.i = 3 } }, // down
 
 	{ MODKEY,                       XK_i,      incnmaster,     {.i = +1 } },
 	{ MODKEY,                       XK_p,      incnmaster,     {.i = -1 } },

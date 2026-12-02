@@ -30,6 +30,7 @@ static int sw, sh;           /* X display screen geometry width, height */
 static int (*xerrorxlib)(Display *, XErrorEvent *);
 static unsigned int numlockmask = 0;
 static unsigned int modkey;
+int resizestep;
 static void (*handler[LASTEvent]) (XEvent *) = {
 	[ButtonPress] = buttonpress,
 	[ButtonRelease] = buttonrelease,
@@ -106,6 +107,7 @@ struct Pertag {
 	int showbars[MAXTAGS + 1]; /* display bar for the current tag */
 	Client *sel[MAXTAGS + 1]; /* selected client */
 	int createfconly[MAXTAGS + 1]; /* display bar for the current tag */
+	Dividers dividers[MAXTAGS + 1];
 };
 
 /* function implementations */
@@ -134,6 +136,7 @@ pertagdefaults(Pertag *p, unsigned int i)
 	p->showbars[i] = showbar;
 	p->sel[i] = NULL;
 	p->createfconly[i] = 0;
+	p->dividers[i].n[0] = p->dividers[i].n[1] = 0;
 }
 
 static unsigned int
@@ -192,6 +195,7 @@ applyconfig(Tag *old, unsigned int n)
 			m->pertag->showbars[j + 1] = p.showbars[i + 1];
 			m->pertag->sel[j + 1] = p.sel[i + 1];
 			m->pertag->createfconly[j + 1] = p.createfconly[i + 1];
+			m->pertag->dividers[j + 1] = p.dividers[i + 1];
 		}
 		for (j = 0; j <= MAXTAGS; j++)
 			for (k = 0; k < 2; k++)
@@ -355,9 +359,12 @@ arrangemon(Monitor *m)
 		carouselpeek(m, 0, NULL);
 		carouselpeek(m, 1, NULL);
 	}
-	if (LAYOUT(m)->arrange)
+	for (c = m->clients; c; c = c->next)
+		c->laidout = 0;
+	if (LAYOUT(m)->arrange) {
 		LAYOUT(m)->arrange(m);
-	else
+		placetiled(m);
+	} else
 		/* <>< case; rather than providing an arrange function and upsetting other logic that tests for its presence, simply add borders here */
 		for (c = selmon->clients; c; c = c->next)
 			if (ISVISIBLE(c) && c->bw == 0)
@@ -1559,9 +1566,17 @@ resizeclient(Client *c, int x, int y, int w, int h, int bw)
 }
 
 void
+resizedir(const Arg *arg)
+{
+	if (selmon->sel)
+		resizetowards(selmon->sel, arg->i, resizestep);
+}
+
+void
 resizemouse(const Arg *arg)
 {
-	int px, py, ox1, oy1, ox2, oy2, x1, y1, x2, y2, nx, ny, nw, nh, bw;
+	int px, py, ox1, oy1, ox2, oy2, x1, y1, x2, y2, nx, ny, nw, nh, bw, tiled;
+	int div[2] = { -1, -1 }, from[2] = { 0, 0 };
 	unsigned int edges;
 	Client *c;
 	Monitor *m;
@@ -1578,6 +1593,16 @@ resizemouse(const Arg *arg)
 	if (!(edges = arg ? arg->ui & (EdgeLeft|EdgeRight|EdgeTop|EdgeBottom) : 0))
 		edges = (px < c->x + WIDTH(c) / 2 ? EdgeLeft : EdgeRight)
 			| (py < c->y + HEIGHT(c) / 2 ? EdgeTop : EdgeBottom);
+	if ((tiled = !c->isfloating && LAYOUT(selmon)->arrange)) {
+		div[0] = tiledivider(c, 0, edges & EdgeLeft ? -1 : 1);
+		div[1] = tiledivider(c, 1, edges & EdgeTop ? -1 : 1);
+		if (div[0] < 0 && div[1] < 0)
+			return;
+		edges = (div[0] < 0 ? 0 : div[0] == c->tx - selmon->wx ? EdgeLeft : EdgeRight)
+			| (div[1] < 0 ? 0 : div[1] == c->ty - selmon->wy ? EdgeTop : EdgeBottom);
+		from[0] = dividerpos(selmon, 0, div[0]);
+		from[1] = dividerpos(selmon, 1, div[1]);
+	}
 	ox1 = c->x;
 	oy1 = c->y;
 	ox2 = c->x + WIDTH(c);
@@ -1598,35 +1623,32 @@ resizemouse(const Arg *arg)
 				continue;
 			lasttime = ev.xmotion.time;
 
+			if (tiled) {
+				if (div[0] >= 0)
+					setdivider(selmon, 0, div[0], from[0] + ev.xmotion.x - px);
+				if (div[1] >= 0)
+					setdivider(selmon, 1, div[1], from[1] + ev.xmotion.y - py);
+				arrange(selmon);
+				break;
+			}
 			x1 = edges & EdgeLeft ? ox1 + ev.xmotion.x - px : ox1;
 			x2 = edges & EdgeRight ? ox2 + ev.xmotion.x - px : ox2;
 			y1 = edges & EdgeTop ? oy1 + ev.xmotion.y - py : oy1;
 			y2 = edges & EdgeBottom ? oy2 + ev.xmotion.y - py : oy2;
-			nw = MAX(x2 - x1 - 2 * c->bw, 1);
-			nh = MAX(y2 - y1 - 2 * c->bw, 1);
-			if (c->mon->wx + nw >= selmon->wx && c->mon->wx + nw <= selmon->wx + selmon->ww
-			&& c->mon->wy + nh >= selmon->wy && c->mon->wy + nh <= selmon->wy + selmon->wh)
-			{
-				if (!c->isfloating && LAYOUT(selmon)->arrange
-				&& (abs(nw - c->w) > snap || abs(nh - c->h) > snap))
-					togglefloating(NULL);
-			}
-			if (!LAYOUT(selmon)->arrange || c->isfloating) {
-				bw = c->bw;
-				nx = x1;
-				ny = y1;
-				nw = x2 - x1 - 2 * bw;
-				nh = y2 - y1 - 2 * bw;
-				
-				applysizehints(c, &nx, &ny, &nw, &nh, &bw, 1);
+			bw = c->bw;
+			nx = x1;
+			ny = y1;
+			nw = x2 - x1 - 2 * bw;
+			nh = y2 - y1 - 2 * bw;
 
-				if (edges & EdgeLeft)
-					nx = x2 - nw - 2 * bw;
-				if (edges & EdgeTop)
-					ny = y2 - nh - 2 * bw;
-				if (nx != c->x || ny != c->y || nw != c->w || nh != c->h || bw != c->bw)
-					resizeclient(c, nx, ny, nw, nh, bw);
-			}
+			applysizehints(c, &nx, &ny, &nw, &nh, &bw, 1);
+
+			if (edges & EdgeLeft)
+				nx = x2 - nw - 2 * bw;
+			if (edges & EdgeTop)
+				ny = y2 - nh - 2 * bw;
+			if (nx != c->x || ny != c->y || nw != c->w || nh != c->h || bw != c->bw)
+				resizeclient(c, nx, ny, nw, nh, bw);
 			break;
 		}
 	} while (ev.type != ButtonRelease);
@@ -2059,8 +2081,10 @@ setlayout(const Arg *arg)
 {
 	selmon->pertag->modes[selmon->pertag->curtag] = 0;
 	selmon->mode = NULL;
-	if (!arg || !arg->v || arg->v != selmon->lt[selmon->sellt])
+	if (!arg || !arg->v || arg->v != selmon->lt[selmon->sellt]) {
 		selmon->sellt = selmon->pertag->sellts[selmon->pertag->curtag] ^= 1;
+		*tagdividers(selmon) = (Dividers){0};
+	}
 	if (arg && arg->v)
 		selmon->lt[selmon->sellt] = selmon->pertag->ltidxs[selmon->pertag->curtag][selmon->sellt] = (Layout *)arg->v;
 	strncpy(selmon->ltsymbol, LAYOUT(selmon)->symbol, sizeof selmon->ltsymbol);
@@ -2117,6 +2141,12 @@ showhide(Client *c)
 		XMoveWindow(dpy, c->win, WIDTH(c) * -2, c->y);
 		updateresizewin(c);
 	}
+}
+
+Dividers *
+tagdividers(Monitor *m)
+{
+	return &m->pertag->dividers[m->pertag->curtag];
 }
 
 void

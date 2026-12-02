@@ -12,6 +12,10 @@ local radium = {}
 ---@class radium.preferences
 ---@field defaultlayout? radium.layoutid The layout of the tags that don't set one, `"spiral"` if this isn't specified
 ---@field modkey? radium.modkey The modifier that `"mod"` stands for in keybinds, `"mod4"` (Super) if this isn't specified
+---@field windows? radium.preferences.windows
+
+---@class radium.preferences.windows
+---@field resizestep? integer The pixels `radium.windows.selected.resize()` moves by, 50 if this isn't specified
 
 ---@alias radium.keybinds (radium.keybind|radium.key[])[]
 

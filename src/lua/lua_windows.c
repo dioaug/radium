@@ -1,9 +1,13 @@
 /* See LICENSE file for copyright and license details. */
+#include <limits.h>
 #include <strings.h>
 #include <lua.h>
 #include <lauxlib.h>
 
 #include "../core.h"
+#include "../config.h"
+#include "../layouts.h"
+#include "../ui/errors.h"
 #include "lua_windows.h"
 
 static int
@@ -36,6 +40,16 @@ selected_placedir(lua_State *L)
 
 	if (selmon && dir >= 0)
 		placedir(&(Arg){ .i = dir });
+	return 0;
+}
+
+static int
+selected_resize(lua_State *L)
+{
+	int dir = direction(L);
+
+	if (selmon && selmon->sel && dir >= 0)
+		resizetowards(selmon->sel, dir, resizestep);
 	return 0;
 }
 
@@ -83,12 +97,41 @@ selected_toggletag(lua_State *L)
 	return 0;
 }
 
+void
+rlua_windows_preferences(lua_State *L)
+{
+	lua_Integer step = defaultresizestep;
+	int base = lua_gettop(L), isint;
+
+	luaL_getsubtable(L, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
+	if (lua_getfield(L, -1, "radium") == LUA_TTABLE) {
+		lua_pushliteral(L, "preferences");
+		if (lua_rawget(L, -2) == LUA_TTABLE) {
+			lua_pushliteral(L, "windows");
+			if (lua_rawget(L, -2) == LUA_TTABLE) {
+				lua_pushliteral(L, "resizestep");
+				if (lua_rawget(L, -2) != LUA_TNIL) {
+					step = lua_tointegerx(L, -1, &isint);
+					if (lua_type(L, -1) != LUA_TNUMBER || !isint || step <= 0 || step > INT_MAX) {
+						ui_errors_add(NULL, "**radium.preferences.windows.resizestep** must be a positive integer");
+						step = defaultresizestep;
+					}
+				}
+			} else if (!lua_isnil(L, -1))
+				ui_errors_add(NULL, "**radium.preferences.windows** must be a table, got %s", luaL_typename(L, -1));
+		}
+	}
+	lua_settop(L, base);
+	resizestep = step;
+}
+
 int
 luaopen_radium_windows(lua_State *L)
 {
 	static const luaL_Reg selected[] = {
 		{ "focusdir", selected_focusdir },
 		{ "placedir", selected_placedir },
+		{ "resize", selected_resize },
 		{ "kill", selected_kill },
 		{ "togglefloating", selected_togglefloating },
 		{ "togglefullscreen", selected_togglefullscreen },

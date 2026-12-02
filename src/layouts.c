@@ -1,4 +1,5 @@
 /* See LICENSE file for copyright and license details. */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,6 +24,88 @@ freelayouts(Layout *list)
 		free((char *)list[i].symbol);
 	}
 	dynarray_destroy(list);
+}
+
+static int
+cmpint(const void *a, const void *b)
+{
+	return (*(const int *)a > *(const int *)b) - (*(const int *)a < *(const int *)b);
+}
+
+static int
+dividerat(const Dividers *d, int axis, int e, int size)
+{
+	unsigned int i;
+	float off;
+
+	for (i = 0; i < d->n[axis]; i++) {
+		off = d->d[axis][i].at * size - e;
+		if (off >= -1 && off <= 1)
+			return i;
+	}
+	return -1;
+}
+
+static int
+edges(Monitor *m, int axis, int **pos)
+{
+	Client *c;
+	int i, j, n = 2;
+
+	for (c = m->clients; c; c = c->next)
+		n += 2 * c->laidout;
+	*pos = ecalloc(n, sizeof(int));
+	(*pos)[1] = axis ? m->wh : m->ww;
+	for (i = 2, c = m->clients; c; c = c->next)
+		if (c->laidout) {
+			(*pos)[i++] = axis ? c->ty - m->wy : c->tx - m->wx;
+			(*pos)[i++] = axis ? c->ty + c->th - m->wy : c->tx + c->tw - m->wx;
+		}
+	qsort(*pos, n, sizeof(int), cmpint);
+	for (i = j = 1; i < n; i++)
+		if ((*pos)[i] != (*pos)[j - 1])
+			(*pos)[j++] = (*pos)[i];
+	return j;
+}
+
+static void
+warp(Monitor *m, int axis, const int *pos, int *out, int n)
+{
+	const Dividers *d = tagdividers(m);
+	int i, k, size = axis ? m->wh : m->ww, min = 2 * (gappx + borderpx) + 32;
+
+	for (i = 0; i < n; i++) {
+		out[i] = pos[i];
+		if (pos[i] > 0 && pos[i] < size && (k = dividerat(d, axis, pos[i], size)) >= 0)
+			out[i] += lroundf(d->d[axis][k].by * size);
+	}
+	for (i = 1; i < n; i++)
+		if (pos[i] > 0 && pos[i] < size)
+			out[i] = MAX(out[i], out[i - 1] + MIN(pos[i] - pos[i - 1], min));
+	for (i = n - 2; i >= 0; i--)
+		if (pos[i] > 0 && pos[i] < size)
+			out[i] = MIN(out[i], out[i + 1] - MIN(pos[i + 1] - pos[i], min));
+}
+
+static int
+warped(const int *pos, const int *out, int n, int e)
+{
+	const int *p = bsearch(&e, pos, n, sizeof(int), cmpint);
+
+	return p ? out[p - pos] : e;
+}
+
+static void
+placegapped(Client *c, int x, int y, int w, int h)
+{
+	Monitor *m = c->mon;
+	int bw = borderpx, gap = gappx;
+	int l = x == m->wx ? gap : gap / 2;
+	int t = y == m->wy ? gap : gap / 2;
+	int r = x + w == m->wx + m->ww ? gap : gap / 2;
+	int b = y + h == m->wy + m->wh ? gap : gap / 2;
+
+	resize(c, x + l, y + t, w - 2 * bw - l - r, h - 2 * bw - t - b, bw, 0);
 }
 
 int
@@ -85,6 +168,20 @@ clearlayouts(void)
 	customlayouts = NULL;
 }
 
+int
+dividerpos(Monitor *m, int axis, int e)
+{
+	int n, *pos, *out;
+
+	n = edges(m, axis, &pos);
+	out = ecalloc(n, sizeof(int));
+	warp(m, axis, pos, out, n);
+	e = warped(pos, out, n, e);
+	free(pos);
+	free(out);
+	return e;
+}
+
 void
 freeoldlayouts(void)
 {
@@ -132,6 +229,35 @@ peektoclient(Window w)
 	return NULL;
 }
 
+void
+placetiled(Monitor *m)
+{
+	int *pos[2], *out[2], n[2], k, x, y, w, h;
+	Client *c;
+
+	for (c = m->clients; c && !c->laidout; c = c->next);
+	if (!c)
+		return;
+	for (k = 0; k < 2; k++) {
+		n[k] = edges(m, k, &pos[k]);
+		out[k] = ecalloc(n[k], sizeof(int));
+		warp(m, k, pos[k], out[k], n[k]);
+	}
+	for (c = m->clients; c; c = c->next) {
+		if (!c->laidout)
+			continue;
+		x = warped(pos[0], out[0], n[0], c->tx - m->wx);
+		y = warped(pos[1], out[1], n[1], c->ty - m->wy);
+		w = warped(pos[0], out[0], n[0], c->tx + c->tw - m->wx) - x;
+		h = warped(pos[1], out[1], n[1], c->ty + c->th - m->wy) - y;
+		placegapped(c, m->wx + x, m->wy + y, w, h);
+	}
+	for (k = 0; k < 2; k++) {
+		free(pos[k]);
+		free(out[k]);
+	}
+}
+
 const Layout *
 relayout(const Layout *l, unsigned int i)
 {
@@ -143,14 +269,57 @@ relayout(const Layout *l, unsigned int i)
 void
 resizetiled(Client *c, int x, int y, int w, int h)
 {
-	Monitor *m = c->mon;
-	int bw = borderpx, gap = gappx;
-	int l = x == m->wx ? gap : gap / 2;
-	int t = y == m->wy ? gap : gap / 2;
-	int r = x + w == m->wx + m->ww ? gap : gap / 2;
-	int b = y + h == m->wy + m->wh ? gap : gap / 2;
+	c->tx = x;
+	c->ty = y;
+	c->tw = w;
+	c->th = h;
+	c->laidout = 1;
+}
 
-	resize(c, x + l, y + t, w - 2 * bw - l - r, h - 2 * bw - t - b, bw, 0);
+void
+resizetowards(Client *c, int dir, int px)
+{
+	Monitor *m = c->mon;
+	int axis = dir >= 2, s = dir % 2 ? 1 : -1, e;
+
+	if (c->isfullscreen || dir < 0 || dir > 3)
+		return;
+	if (c->isfloating || !LAYOUT(m)->arrange) {
+		resize(c, c->x, c->y, c->w + (axis ? 0 : s * px), c->h + (axis ? s * px : 0), c->bw, 1);
+		return;
+	}
+	if ((e = tiledivider(c, axis, s)) < 0)
+		return;
+	setdivider(m, axis, e, dividerpos(m, axis, e) + s * px);
+	arrange(m);
+}
+
+void
+setdivider(Monitor *m, int axis, int e, int to)
+{
+	Dividers *d = tagdividers(m);
+	int size = axis ? m->wh : m->ww, k, n, *pos, *out;
+
+	n = edges(m, axis, &pos);
+	if (e <= 0 || e >= size || !bsearch(&e, pos, n, sizeof(int), cmpint)) {
+		free(pos);
+		return;
+	}
+	if ((k = dividerat(d, axis, e, size)) < 0) {
+		if (d->n[axis] == MAXDIVIDERS)
+			memmove(d->d[axis], d->d[axis] + 1, --d->n[axis] * sizeof(Divider));
+		k = d->n[axis]++;
+		d->d[axis][k].at = (float)e / size;
+	}
+	d->d[axis][k].by = (float)(to - e) / size;
+	out = ecalloc(n, sizeof(int));
+	warp(m, axis, pos, out, n);
+	if ((to = warped(pos, out, n, e)) == e)
+		d->d[axis][k] = d->d[axis][--d->n[axis]];
+	else
+		d->d[axis][k].by = (float)(to - e) / size;
+	free(pos);
+	free(out);
 }
 
 const Layout *
@@ -159,6 +328,18 @@ taglayout(unsigned int i)
 	const Layout *l = i && i <= ntags ? getlayout(tags[i - 1].layout) : NULL;
 
 	return l ? l : defaultlayout;
+}
+
+int
+tiledivider(Client *c, int axis, int s)
+{
+	Monitor *m = c->mon;
+	int size = axis ? m->wh : m->ww;
+	int a = axis ? c->ty - m->wy : c->tx - m->wx;
+	int b = a + (axis ? c->th : c->tw);
+	int e = s < 0 ? (a > 0 ? a : b) : (b < size ? b : a);
+
+	return c->laidout && e > 0 && e < size ? e : -1;
 }
 
 const Layout *
@@ -204,59 +385,41 @@ maximized(Monitor *m)
 				XMoveWindow(dpy, c->win, WIDTH(c) * -2, c->y);
 }
 
-static void
-fibonacci(Monitor *m, int s) {
-	unsigned int i, n, nx, ny, nw, nh;
-
-	Client *c;
-	for(n = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next), n++);
-	if(n == 0)
-		return;
-
-	nx = m->wx;
-	ny = m->wy;
-	nw = m->ww;
-	nh = m->wh;
-
-	for(i = 0, c = nexttiled(m->clients); c; c = nexttiled(c->next)) {
-		if((i % 2 && nh / 2 > 2 * c->bw)
-			|| (!(i % 2) && nw / 2 > 2 * c->bw)) {
-			if(i < n - 1) {
-				if(i % 2) nh /= 2;
-				else       nw /= 2;
-
-				if((i % 4) == 2 && !s)      nx += nw;
-				else if((i % 4) == 3 && !s) ny += nh;
-			}
-			if((i % 4) == 0) {
-				if(s)      ny += nh;
-				else       ny -= nh;
-			}
-			else if((i % 4) == 1) nx += nw;
-			else if((i % 4) == 2) ny += nh;
-			else if((i % 4) == 3) {
-				if(s)      nx += nw;
-				else       nx -= nw;
-			}
-
-			if(i == 0) {
-				if(n != 1)
-					nw = m->ww * m->mfact;
-				ny = m->wy;
-			}
-			else if(i == 1) {
-				nw = m->ww - nw;
-			}
-			i++;
-		}
-
-		resizetiled(c, nx, ny, nw, nh);
-	}
-}
-
 void
-spiral(Monitor *m) {
-	fibonacci(m, 0);
+spiral(Monitor *m)
+{
+	unsigned int i = 0;
+	int x = m->wx, y = m->wy, w = m->ww, h = m->wh, part;
+	Client *c, *next;
+
+	for (c = nexttiled(m->clients); c; c = next) {
+		next = nexttiled(c->next);
+		if (!next || (i % 2 ? h : w) / 2 <= 2 * c->bw) {
+			resizetiled(c, x, y, w, h);
+			continue;
+		}
+		part = i ? (i % 2 ? h : w) / 2 : (int)(m->ww * m->mfact);
+		switch (i++ % 4) {
+		case 0:
+			resizetiled(c, x, y, part, h);
+			x += part;
+			w -= part;
+			break;
+		case 1:
+			resizetiled(c, x, y, w, part);
+			y += part;
+			h -= part;
+			break;
+		case 2:
+			resizetiled(c, x + w - part, y, part, h);
+			w -= part;
+			break;
+		case 3:
+			resizetiled(c, x, y + h - part, w, part);
+			h -= part;
+			break;
+		}
+	}
 }
 
 static void

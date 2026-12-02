@@ -16,6 +16,7 @@
 #define WIDTH(X)                ((X)->w + 2 * (X)->bw)
 #define HEIGHT(X)               ((X)->h + 2 * (X)->bw)
 #define MAXTAGS                 31
+#define MAXDIVIDERS             32
 #define TAGMASK                 ((1u << ntags) - 1)
 #define LAYOUT(M)               ((M)->mode ? (M)->mode : (M)->lt[(M)->sellt])
 #define OPAQUE                  0xffU
@@ -57,6 +58,7 @@ struct Client {
 	int oldx, oldy, oldw, oldh;
 	int basew, baseh, incw, inch, maxw, maxh, minw, minh, hintsvalid;
 	int bw, oldbw;
+	int tx, ty, tw, th, laidout;
 	unsigned int tags;
 	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen, isiconic;
 	Client *next;
@@ -80,6 +82,15 @@ typedef struct {
 	void (*arrange)(Monitor *);
 	int layer;
 } Layout;
+
+typedef struct {
+	float at, by;
+} Divider;
+
+typedef struct {
+	Divider d[2][MAXDIVIDERS];
+	unsigned int n[2];
+} Dividers;
 
 typedef struct Pertag Pertag;
 struct Monitor {
@@ -191,6 +202,7 @@ void setrootbackground(void);
 void setviewport(void);
 void seturgent(Client *c, int urg);
 void showhide(Client *c);
+Dividers *tagdividers(Monitor *m);
 
 void unfocus(Client *c, int setfocus);
 unsigned int unloadconfig(Tag *old);
@@ -223,6 +235,7 @@ void togglefullscr(const Arg *arg);
 void focusdir(const Arg *arg);
 void focusstack(const Arg *arg);
 void placedir(const Arg *arg);
+void resizedir(const Arg *arg);
 void setmfact(const Arg *arg);
 void incnmaster(const Arg *arg);
 void zoom(const Arg *arg);
@@ -262,6 +275,7 @@ extern Drw *drw;
 extern Cur *cursor[CurLast];
 
 extern Monitor *mons, *selmon;
+extern int resizestep;
 
 extern Atom netatom[NetLast];
 

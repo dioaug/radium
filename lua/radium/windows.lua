@@ -30,6 +30,15 @@ function selected.focusdir(direction) end
 ---@param direction radium.direction
 function selected.placedir(direction) end
 
+---Moves the selected window's edge on the specified side. You can adjust the resize
+---step by changing `radium.preferences.windows.resizestep`.
+---
+---```lua
+---{ { "mod4", "control" }, "h", function() radium.windows.selected.resize("left") end }
+---```
+---@param direction radium.direction
+function selected.resize(direction) end
+
 ---Closes the selected window. A window that can't be asked to close is killed instead.
 ---
 ---```lua
