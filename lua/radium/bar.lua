@@ -33,6 +33,13 @@ function bar.switchtag(id) end
 ---@param id string
 function bar.toggletag(id) end
 
+---Hides the bar on the selected monitor, or shows it if it's hidden.
+---
+---```lua
+---{ { "mod4" }, "b", function() radium.bar.toggle() end }
+---```
+function bar.toggle() end
+
 ---@class radium.bar.modules
 ---@field left? radium.bar.module[]
 ---@field center? radium.bar.module[]
