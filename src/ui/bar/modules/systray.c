@@ -1,8 +1,12 @@
+#include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
+#include <X11/extensions/XTest.h>
+#include <X11/extensions/shape.h>
 #include "systray.h"
 #include "../bar.h"
 #include "../../../util.h"
@@ -34,9 +38,8 @@ struct Systray {
 static Systray *systray = NULL;
 static unsigned long systrayorientation = _NET_SYSTEM_TRAY_ORIENTATION_HORZ;
 Atom xatom[XLast];
-Vec2 systraypos;
-unsigned int systrayiconsize;
-unsigned int systrayspacing;
+static Vec2 systraypos, systraysize;
+static unsigned int systrayiconw, systrayiconh;
 int systraymonitormode;
 
 static Monitor *
@@ -47,12 +50,6 @@ systraytomon(void)
 	return m ? m : selmon;
 }
 
-Monitor *
-systraywintomon(Window w)
-{
-	return showsystray && systray && w == systray->win ? systraytomon() : NULL;
-}
-
 static Client *
 wintosystrayicon(Window w) {
 	Client *i = NULL;
@@ -61,6 +58,12 @@ wintosystrayicon(Window w) {
 		return i;
 	for (i = systray->icons; i && i->win != w; i = i->next) ;
 	return i;
+}
+
+Monitor *
+systraywintomon(Window w)
+{
+	return showsystray && systray && (w == systray->win || wintosystrayicon(w)) ? systraytomon() : NULL;
 }
 
 static void
@@ -81,9 +84,8 @@ updatesystrayicongeom(Client *i, int w, int h)
 {
 	if (!i)
 		return;
-	applysizehints(i, &(i->x), &(i->y), &(i->w), &(i->h), &(i->bw), False);
-	i->w = systrayiconsize;
-	i->h = systrayiconsize;
+	i->w = systrayiconw;
+	i->h = systrayiconh;
 }
 
 static void
@@ -115,24 +117,75 @@ updatesystrayiconstate(Client *i, XPropertyEvent *ev)
 }
 
 void
-setsystrayiconsize(unsigned int size)
+setsystrayiconsize(unsigned int w, unsigned int h)
 {
 	Client *i;
 
-	systrayiconsize = size;
+	systrayiconw = w;
+	systrayiconh = h;
 	if (systray)
-		for (i = systray->icons; i; i = i->next)
-			i->w = i->h = size;
+		for (i = systray->icons; i; i = i->next) {
+			i->w = w;
+			i->h = h;
+		}
 }
 
-unsigned int
-getsystraywidth()
+int
+placesystray(Monitor *m)
 {
-	unsigned int w = 0;
+	Clay_BoundingBox b;
+	Clay_ElementData el;
 	Client *i;
-	if(showsystray && systray)
-		for(i = systray->icons; i; w += i->w + systrayspacing, i = i->next) ;
-	return w ? w - systrayspacing : 1;
+	Vec2 pos, end;
+	int n, x, y, moved;
+
+	if (!showsystray || !systray || !systray->icons
+	|| !Clay_GetElementData(CLAY_IDI("systrayicon", 0)).found)
+		return 0;
+	pos = (Vec2){ INT_MAX, INT_MAX };
+	end = (Vec2){ INT_MIN, INT_MIN };
+	for (i = systray->icons, n = 0; i; i = i->next, n++) {
+		if (!(el = Clay_GetElementData(CLAY_IDI("systrayicon", n))).found)
+			continue;
+		b = el.boundingBox;
+		pos.x = MIN(pos.x, m->wx + roundf(b.x));
+		pos.y = MIN(pos.y, m->by + roundf(b.y));
+		end.x = MAX(end.x, m->wx + roundf(b.x) + i->w);
+		end.y = MAX(end.y, m->by + roundf(b.y) + i->h);
+	}
+	moved = pos.x != systraypos.x || pos.y != systraypos.y
+		|| end.x - pos.x != systraysize.x || end.y - pos.y != systraysize.y;
+	for (i = systray->icons, n = 0; i; i = i->next, n++) {
+		if (!(el = Clay_GetElementData(CLAY_IDI("systrayicon", n))).found)
+			continue;
+		x = m->wx + roundf(el.boundingBox.x) - pos.x;
+		y = m->by + roundf(el.boundingBox.y) - pos.y;
+		moved |= x != i->x || y != i->y;
+		i->x = x;
+		i->y = y;
+	}
+	systraypos = pos;
+	systraysize = (Vec2){ end.x - pos.x, end.y - pos.y };
+	return moved;
+}
+
+static void
+shapesystray(void)
+{
+	static int shape = -1;
+	Client *i;
+	int di, n = 0;
+
+	if (shape < 0)
+		shape = XShapeQueryExtension(dpy, &di, &di);
+	for (i = systray->icons; i; i = i->next)
+		n++;
+	if (!shape || !n)
+		return;
+	XRectangle r[n];
+	for (i = systray->icons, n = 0; i; i = i->next, n++)
+		r[n] = (XRectangle){ i->x, i->y, i->w, i->h };
+	XShapeCombineRectangles(dpy, systray->win, ShapeBounding, 0, 0, r, n, ShapeSet, Unsorted);
 }
 
 void
@@ -141,8 +194,8 @@ updatesystray(int updatebar)
 	XWindowChanges wc;
 	Client *i;
 	Monitor *m = systraytomon();
-	unsigned int x = systraypos.x, y = systraypos.y;
-	unsigned int w = 1;
+	int x, y;
+	unsigned int w, h;
 	XSetWindowAttributes wa = {
 		.background_pixel = 0,
 		.border_pixel = 0,
@@ -167,7 +220,7 @@ updatesystray(int updatebar)
 	wa.background_pixel = 0;
 	wa.border_pixel = 0;
 	wa.colormap = cmap;
-	systray->win = XCreateWindow(dpy, DefaultRootWindow(dpy), x, y, w, systrayiconsize, 0, depth,
+	systray->win = XCreateWindow(dpy, DefaultRootWindow(dpy), -1, 0, 1, 1, 0, depth,
 					InputOutput, visual,
 					CWOverrideRedirect|CWBackPixel|CWBorderPixel|CWColormap|CWEventMask, &wa);
 	XSelectInput(dpy, systray->win, SubstructureNotifyMask|EnterWindowMask|LeaveWindowMask);
@@ -190,29 +243,23 @@ updatesystray(int updatebar)
 			return;
 		}
 	}
-	for (w = 0, i = systray->icons; i; i = i->next) {
-		/* make sure the background color stays the same */
-		wa.background_pixel  = 0;
-		wa.border_pixel = 0;
-		wa.colormap = cmap;
-		// XChangeWindowAttributes(dpy, i->win, CWBackPixel, &wa);
+	if (updatebar)
+		ui_bar_draw(m);
+	for (i = systray->icons; i; i = i->next) {
 		XMapRaised(dpy, i->win);
-		i->x = w;
-		i->y = 0;
-        XMoveResizeWindow(dpy, i->win, i->x, i->y, i->w, i->h);
-        w += i->w + systrayspacing;
+		XMoveResizeWindow(dpy, i->win, i->x, i->y, i->w, i->h);
 		if (i->mon != m)
 			i->mon = m;
 	}
-	w = w ? w - systrayspacing : 1;
-	if (updatebar)
-		ui_bar_draw(m);
 	x = systraypos.x;
 	y = systraypos.y;
-	if (getsystraywidth() == 1 || !m->showbar)
+	w = MAX(systraysize.x, 1);
+	h = MAX(systraysize.y, 1);
+	if (!systray->icons || !m->showbar)
 		x = -w;
-	XMoveResizeWindow(dpy, systray->win, x, y, w, systrayiconsize);
-	wc.x = x; wc.y = y; wc.width = w; wc.height = systrayiconsize;
+	shapesystray();
+	XMoveResizeWindow(dpy, systray->win, x, y, w, h);
+	wc.x = x; wc.y = y; wc.width = w; wc.height = h;
 	wc.stack_mode = Above; wc.sibling = m->barwin;
 	XConfigureWindow(dpy, systray->win, CWX|CWY|CWWidth|CWHeight|CWSibling|CWStackMode, &wc);
 	XMapWindow(dpy, systray->win);
@@ -269,8 +316,8 @@ systrayclientmessage(XEvent *e)
 		systray->icons = c;
 		if (!XGetWindowAttributes(dpy, c->win, &wa)) {
 			/* use sane defaults */
-			wa.width = systrayiconsize;
-			wa.height = systrayiconsize;
+			wa.width = systrayiconw;
+			wa.height = systrayiconh;
 			wa.border_width = 0;
 		}
 		c->x = c->oldx = c->y = c->oldy = 0;
@@ -284,7 +331,7 @@ systrayclientmessage(XEvent *e)
 		updatesizehints(c);
 		updatesystrayicongeom(c, wa.width, wa.height);
 		XAddToSaveSet(dpy, c->win);
-		XSelectInput(dpy, c->win, StructureNotifyMask | PropertyChangeMask | ResizeRedirectMask);
+		XSelectInput(dpy, c->win, StructureNotifyMask | PropertyChangeMask | ResizeRedirectMask | EnterWindowMask | LeaveWindowMask);
 		XReparentWindow(dpy, c->win, systray->win, 0, 0);
 		sendevent(c->win, netatom[Xembed], StructureNotifyMask, CurrentTime, XEMBED_EMBEDDED_NOTIFY, 0 , systray->win, XEMBED_EMBEDDED_VERSION);
 		/* FIXME not sure if I have to send these events, too */
@@ -378,19 +425,46 @@ systrayunmapnotify(XEvent *e)
 static void
 ui_bar_modules_layoutsystray(struct Module *mod, Monitor *m, bool updatecontent)
 {
-	unsigned int width = getsystraywidth();
-	Style box, tray = { .layout = { .sizing = { CLAY_SIZING_FIXED(width), CLAY_SIZING_FIXED(systrayiconsize) } } };
+	Style box, icon;
+	Client *i;
+	int n;
 
-	/* getsystraywidth() returns 1 when the tray has no icons */
-	if (width <= 1)
+	if (!showsystray || !systray || !systray->icons)
 		return;
-
 	box = ui_bar_modules_style(mod, NULL);
+	icon = ui_bar_modules_style(mod, "icon");
+	icon.layout.sizing = (Clay_Sizing){ CLAY_SIZING_FIT(0), CLAY_SIZING_FIT(0) };
 	CLAY_AUTO_ID(clay_style(&box, 0)) {
-		/* ui_bar_draw() reads this element's position into systraypos */
-		CLAY(CLAY_ID("systray"), clay_style(&tray, 0)) {}
+		for (i = systray->icons, n = 0; i; i = i->next, n++) {
+			CLAY_AUTO_ID(clay_style(&icon, 0)) {
+				ui_bar_modules_clickable(mod, n);
+				CLAY(CLAY_IDI("systrayicon", n), { .layout = { .sizing = { CLAY_SIZING_FIXED(i->w), CLAY_SIZING_FIXED(i->h) } } }) {}
+			}
+		}
 	}
 }
+
+static void
+ui_bar_modules_clicksystray(struct Module *mod, Monitor *m, int child, unsigned int button, unsigned int state)
+{
+	static int xtest = -1;
+	Window root = DefaultRootWindow(dpy), r, c;
+	int rx, ry, x, y;
+	unsigned int mask;
+	Client *i;
+
+	if (xtest < 0)
+		xtest = XTestQueryExtension(dpy, &x, &x, &x, &x);
+	for (i = systray ? systray->icons : NULL; i && child > 0; i = i->next, child--);
+	if (!xtest || !i || !XQueryPointer(dpy, root, &r, &c, &rx, &ry, &x, &y, &mask))
+		return;
+	XWarpPointer(dpy, None, i->win, 0, 0, 0, 0, i->w / 2, i->h / 2);
+	XTestFakeButtonEvent(dpy, button, True, CurrentTime);
+	XTestFakeButtonEvent(dpy, button, False, CurrentTime);
+	XWarpPointer(dpy, None, root, 0, 0, 0, 0, rx, ry);
+	XFlush(dpy);
+}
+
 
 Module
 ui_bar_modules_systray(void)
@@ -398,6 +472,7 @@ ui_bar_modules_systray(void)
 	return (Module){
 		.name = "systray",
 		.layoutfunc = ui_bar_modules_layoutsystray,
+		.clickfunc = ui_bar_modules_clicksystray,
 		.monitormode = ModuleMonitorModeMain,
 		.drawonce = true,
 		.updateinterval = 0,
@@ -408,6 +483,7 @@ void
 ui_bar_modules_setsystray(Module *modules[ModuleGroupLast])
 {
 	Module *mod;
+	Style icon;
 
 	showsystray = 0;
 	for (int g = 0; g < ModuleGroupLast; g++) {
@@ -416,8 +492,8 @@ ui_bar_modules_setsystray(Module *modules[ModuleGroupLast])
 			if (mod->layoutfunc != ui_bar_modules_layoutsystray)
 				continue;
 			showsystray = 1;
-			setsystrayiconsize(ui_bar_modules_style(mod, "icon").layout.sizing.height.size.minMax.max);
-			systrayspacing = ui_bar_modules_style(mod, NULL).layout.childGap;
+			icon = ui_bar_modules_style(mod, "icon");
+			setsystrayiconsize(icon.width ? icon.width : 16, icon.height ? icon.height : 16);
 			systraymonitormode = mod->monitormode;
 			return;
 		}

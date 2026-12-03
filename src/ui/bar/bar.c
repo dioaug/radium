@@ -114,10 +114,8 @@ void
 ui_bar_draw(Monitor *m)
 {
 	Clay_RenderCommandArray cmds;
-	Clay_ElementData el;
 	Monitor *mon;
-	Vec2 pos;
-	int height = 0, resized, moved = 0;
+	int height = 0, resized, moved;
 
 	if (!m->showbar || !m->barwin || ui_bar_updating || ui_bar_held)
 		return;
@@ -144,12 +142,7 @@ ui_bar_draw(Monitor *m)
 	}
 	resizebarwin(m);
 
-	el = Clay_GetElementData(CLAY_ID("systray"));
-	if (el.found) {
-		pos = (Vec2){ m->wx + roundf(el.boundingBox.x), m->by + roundf(el.boundingBox.y) };
-		moved = pos.x != systraypos.x || pos.y != systraypos.y;
-		systraypos = pos;
-	}
+	moved = placesystray(m);
 
 	drw_clear(drw);
 	clay_layout_render(drw, cmds);

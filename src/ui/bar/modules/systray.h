@@ -10,15 +10,12 @@ enum { Manager, Xembed, XembedInfo, XLast }; /* Xembed atoms */
 
 extern Atom xatom[XLast];
 extern int showsystray;
-extern Vec2 systraypos;
-extern unsigned int systrayiconsize;
-extern unsigned int systrayspacing;
 extern int systraymonitormode;
 
 void setupsystray(void);
 void cleanupsystray(void);
-void setsystrayiconsize(unsigned int size);
-unsigned int getsystraywidth();
+void setsystrayiconsize(unsigned int w, unsigned int h);
+int placesystray(Monitor *m);
 void raisesystray(Monitor *m);
 Monitor *systraywintomon(Window w);
 void updatesystray(int updatebar);

@@ -39,7 +39,7 @@ local theme = {}
 ---| "bar modules module.custom" # Every custom module, and "bar modules module.custom#id" the one with that `config.id`
 ---| "bar modules module.wintitle"
 ---| "bar modules module.systray"
----| "bar modules module.systray icon" # Each tray icon. Icons are square, so only the height counts
+---| "bar modules module.systray icon" # The box around each tray icon. Its size, width and height set the icon (16 by 16 pixels by default)
 ---| "bar modules module.errors"
 ---| "bar modules module.time"
 ---| string

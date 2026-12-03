@@ -23,7 +23,7 @@ static const struct {
 	{ ElementModule, "wintitle", NULL, CENTERED },
 	{ ElementModule, "errors", NULL, CENTERED },
 	{ ElementModule, "systray", NULL, CENTERED },
-	{ ElementItem, "systray", "icon", { .layout = { .sizing = { FIXED(16), FIXED(16) } } } },
+	{ ElementItem, "systray", "icon", CENTERED },
 };
 
 static const char *sides[] = { "left", "center", "right" };
@@ -184,6 +184,8 @@ ui_styles_get(StyleSelector target, const StyleProps *override)
 		}
 	if (override)
 		apply(&s, &sizes, override);
+	s.width = sizes.width;
+	s.height = sizes.height;
 	s.layout.sizing.width = sizingaxis(s.layout.sizing.width, sizes.width, sizes.minwidth, sizes.maxwidth);
 	s.layout.sizing.height = sizingaxis(s.layout.sizing.height, sizes.height, sizes.minheight, sizes.maxheight);
 	return s;

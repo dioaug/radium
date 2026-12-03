@@ -124,11 +124,7 @@ function modules.custom(args) end
 ---@field config? radium.bar.systrayconfig
 
 ---Shows the system tray's icons on the first monitor, and hides itself while the tray
----has no icons. The theme sizes the icons:
----
----```lua
----radium.theme.style("bar modules module.systray icon", { size = 16 })
----```
+---has no icons.
 ---@param args? radium.bar.systrayargs
 ---@return radium.bar.module
 function modules.systray(args) end

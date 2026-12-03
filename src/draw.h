@@ -48,6 +48,7 @@ typedef struct {
 	uint16_t fontweight;
 	uint16_t fontstyle;
 	Clay_LayoutConfig layout;
+	uint16_t width, height;
 	StateStyle base;
 	StateStyle subdued;
 	StateStyle selected;
