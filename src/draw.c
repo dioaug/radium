@@ -411,20 +411,27 @@ claycornerset(Clay_CornerRadius r)
 static bool
 claystateisset(const StateStyle *s)
 {
-	return s->backgroundColor.a > 0 || claycornerset(s->cornerRadius) || s->border.color.a > 0 || s->textColor.a > 0;
+	return s->set || s->backgroundColor.a > 0 || claycornerset(s->cornerRadius) || s->border.color.a > 0 || s->textColor.a > 0;
 }
 
 static void
 claymerge(StateStyle *st, const StateStyle *s)
 {
-	if (s->backgroundColor.a > 0)
+	if (s->set & SetBackgroundColor || s->backgroundColor.a > 0)
 		st->backgroundColor = s->backgroundColor;
-	if (claycornerset(s->cornerRadius))
+	if (s->set & SetCornerRadius || claycornerset(s->cornerRadius))
 		st->cornerRadius = s->cornerRadius;
-	if (s->border.color.a > 0)
+	if (s->set & SetBorderColor)
+		st->border.color = s->border.color;
+	if (s->set & SetBorderWidth)
+		st->border.width = s->border.width;
+	if (!(s->set & (SetBorderColor | SetBorderWidth)) && s->border.color.a > 0)
 		st->border = s->border;
-	if (s->textColor.a > 0)
+	if (s->set & SetTextColor || s->textColor.a > 0)
 		st->textColor = s->textColor;
+	if (s->set & SetPadding)
+		st->padding = s->padding;
+	st->set |= s->set;
 }
 
 /* the pixel's center, so it's inside the boxes that cover the pixel once
@@ -494,13 +501,19 @@ clayhovered(const StateStyle *hover, bool selected)
 void
 clay_apply_state(const StateStyle *s, Clay_ElementDeclaration *box, Clay_TextElementConfig *text)
 {
-	if (box && s->backgroundColor.a > 0)
+	if (box && (s->set & SetBackgroundColor || s->backgroundColor.a > 0))
 		box->backgroundColor = s->backgroundColor;
-	if (box && claycornerset(s->cornerRadius))
+	if (box && (s->set & SetCornerRadius || claycornerset(s->cornerRadius)))
 		box->cornerRadius = s->cornerRadius;
-	if (box && s->border.color.a > 0)
+	if (box && s->set & SetBorderColor)
+		box->border.color = s->border.color;
+	if (box && s->set & SetBorderWidth)
+		box->border.width = s->border.width;
+	if (box && !(s->set & (SetBorderColor | SetBorderWidth)) && s->border.color.a > 0)
 		box->border = s->border;
-	if (text && s->textColor.a > 0)
+	if (box && s->set & SetPadding)
+		box->layout.padding = s->padding;
+	if (text && (s->set & SetTextColor || s->textColor.a > 0))
 		text->textColor = s->textColor;
 }
 

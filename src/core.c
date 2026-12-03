@@ -14,6 +14,7 @@
 #include "ui/bar/bar.h"
 #include "ui/bar/modules/systray.h"
 #include "ui/errors.h"
+#include "ui/styles.h"
 #include "config.h"
 #include "util.h"
 #include "hotreload.h"
@@ -482,6 +483,7 @@ cleanup(void)
 // 	 free(scheme[i]);
 //  free(scheme);
 	ui_bar_cleanup();
+	ui_styles_cleanup();
 	cleartags();
 	clearlayouts();
 	dynarray_destroy(keybinds);
@@ -2335,6 +2337,7 @@ unloadconfig(Tag *old)
 	setkeybinds(NULL);
 	ui_bar_hold(1);
 	ui_bar_unsetmodules();
+	ui_styles_settheme(NULL, 0);
 	ui_errors_hold(1);
 	ui_errors_clear();
 	drw_font_clear();

@@ -10,6 +10,7 @@ static void
 ui_bar_modules_layouttags(struct Module *mod, Monitor *m, bool updatecontent)
 {
 	TagsConfig *cfg = mod->config;
+	Style box = ui_bar_modules_style(mod, NULL), tag = ui_bar_modules_style(mod, "tag");
 	unsigned int occ = 0, sel = m->tagset[m->seltags], shown = TAGMASK;
 	Client *c;
 
@@ -20,7 +21,7 @@ ui_bar_modules_layouttags(struct Module *mod, Monitor *m, bool updatecontent)
 	if (!shown)
 		return;
 
-	CLAY_AUTO_ID(clay_style(&mod->style, 0)) {
+	CLAY_AUTO_ID(clay_style(&box, 0)) {
 		ui_bar_modules_clickable(mod, -1);
 		for (int i = 0; i < ntags; i++) {
 			int states = 0;
@@ -32,9 +33,9 @@ ui_bar_modules_layouttags(struct Module *mod, Monitor *m, bool updatecontent)
 			if (sel & 1 << i)
 				states |= ClaySelected;
 
-			CLAY(CLAY_IDI_LOCAL("tag", i), clay_style(&mod->children.style, states)) {
+			CLAY(CLAY_IDI_LOCAL("tag", i), clay_style(&tag, states)) {
 				ui_bar_modules_clickable(mod, i);
-				CLAY_TEXT(clay_string(tags[i].title), clay_text_style(&mod->children.style, ui_bar_modules_text, states));
+				CLAY_TEXT(clay_string(tags[i].title), clay_text_style(&tag, ui_bar_modules_text, states));
 			}
 		}
 	}
@@ -55,52 +56,11 @@ ui_bar_modules_tags(bool hidevacant)
 	cfg->hidevacant = hidevacant;
 
 	return (Module){
+		.name = "tags",
 		.layoutfunc = ui_bar_modules_layouttags,
 		.clickfunc = ui_bar_modules_clicktags,
 		.config = cfg,
 		.drawonce = true,
 		.updateinterval = 0,
-		.children = {
-			// .elements = boxtest,
-			// .num_elements = LENGTH(boxtest),
-			.style = {
-				.layout = {
-					/* 6px and 1px of space inside the 2px border */
-					.padding = { .left = 8, .right = 8, .top = 3, .bottom = 3 },
-					.childGap = 0,
-					.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-				},
-				.base = {
-					.textColor = {1.0, 1.0, 1.0, 1.0},
-					.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-				},
-				.subdued = {
-					.backgroundColor = {0.1, 0.1, 0.1, 0.0},
-					.border = { .color = {0.2, 0.2, 0.2, 0.0}, .width = CLAY_BORDER_OUTSIDE(2) },
-					.textColor = {0.3686, 0.3686, 0.3686, 1.0},
-				},
-				.selected = {
-					.backgroundColor = {0.2, 0.2, 0.2, 1.0},
-					.border = { .color = {0.2, 0.2, 0.2, 0.0}, .width = CLAY_BORDER_OUTSIDE(2) },
-					.textColor = {1.0, 1.0, 1.0, 1.0},
-				},
-				.hover = {
-					.border = { .color = {0.2, 0.2, 0.2, 1.0}, .width = CLAY_BORDER_OUTSIDE(2) },
-					.textColor = {1.0, 1.0, 1.0, 1.0},
-				},
-			},
-		},
-		.style = {
-			.layout = {
-				.padding = {0, 0, 0, 0},
-				.childGap = 2,
-				.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-			},
-			.base = {
-				.backgroundColor = ui_bar_modules_boxbg,
-				.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-				.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(0) },
-			},
-		}
 	};
 }

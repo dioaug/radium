@@ -6,6 +6,7 @@
 ---@field layouts radium.layouts|radium.layouts.api
 ---@field modes radium.modes
 ---@field preferences radium.preferences
+---@field theme radium.theme|radium.theme.api
 ---@field windows radium.windows
 local radium = {}
 

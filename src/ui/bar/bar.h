@@ -10,14 +10,13 @@
 
 typedef struct {
 	Dimensions dimensions;
-	/* ui_bar_draw() sets the sizing: the monitor's width, and the content's height */
-	Clay_ElementDeclaration style;
 } Bar;
 
 extern Bar ui_bar;
 
 void ui_bar_setmodules(Module *modules[ModuleGroupLast]);
 void ui_bar_unsetmodules(void);
+void ui_bar_restyle(void);
 void ui_bar_setup(void);
 void ui_bar_cleanup(void);
 int ui_bar_runupdateintervals(void);

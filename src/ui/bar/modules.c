@@ -11,9 +11,11 @@ const Clay_TextElementConfig ui_bar_modules_text = {
 	.fontId = 0,
 	.wrapMode = CLAY_TEXT_WRAP_NONE,
 };
-const float ui_bar_modules_boxradius = 6;
-const Clay_Color ui_bar_modules_boxbg = {0.1, 0.1, 0.1, 0.4};
-const Clay_Color ui_bar_modules_boxbd = {0.2, 0.2, 0.2, 1.0};
+const char *const ui_bar_modules_groupnames[ModuleGroupLast] = {
+	[ModuleGroupLeft] = "left",
+	[ModuleGroupCenter] = "center",
+	[ModuleGroupRight] = "right",
+};
 
 /* makes the open element take clicks for mod, if mod handles any, with
  * child as the clicked child's index (-1 for the module's own box) */
@@ -34,25 +36,6 @@ ui_bar_modules_free(Module *mod)
 }
 
 void
-ui_bar_modules_setup(ModuleGroup *groups)
-{
-	for (int i = 0; i < ModuleGroupLast; i++) {
-		groups[i].style = (Style){
-			.layout = {
-				.padding = {0, 0, 0, 0},
-				.childGap = 4,
-				.childAlignment = { .y = CLAY_ALIGN_Y_CENTER },
-			},
-			.base = {
-				.backgroundColor = ui_bar_modules_boxbg,
-				.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-				.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(0) },
-			},
-		};
-	}
-}
-
-void
 ui_bar_modules_fallback(Module *modules[ModuleGroupLast])
 {
 	for (int i = 0; i < ModuleGroupLast; i++)
@@ -67,4 +50,18 @@ ui_bar_modules_fallback(Module *modules[ModuleGroupLast])
 	dynarray_push(modules[ModuleGroupLeft], module_tags);
 	dynarray_push(modules[ModuleGroupCenter], module_wintitle);
 	dynarray_push(modules[ModuleGroupRight], module_time);
+}
+
+Style
+ui_bar_modules_style(Module *mod, const char *item)
+{
+	StyleSelector target = {
+		.element = item ? ElementItem : ElementModule,
+		.side = ui_bar_modules_groupnames[mod->group],
+		.name = mod->name,
+		.id = mod->id,
+		.item = item,
+	};
+
+	return ui_styles_get(target, item ? NULL : &mod->style);
 }

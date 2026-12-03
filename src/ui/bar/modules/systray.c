@@ -31,6 +31,10 @@ struct Systray {
 	Client *icons;
 };
 
+typedef struct {
+	unsigned int iconsize;
+} SystrayConfig;
+
 static Systray *systray = NULL;
 static unsigned long systrayorientation = _NET_SYSTEM_TRAY_ORIENTATION_HORZ;
 Atom xatom[XLast];
@@ -372,15 +376,16 @@ systrayunmapnotify(XEvent *e)
 static void
 ui_bar_modules_layoutsystray(struct Module *mod, Monitor *m, bool updatecontent)
 {
-	Style tray = mod->children.style;
+	SystrayConfig *cfg = mod->config;
 	unsigned int width = getsystraywidth();
+	Style box, tray = { .layout = { .sizing = { CLAY_SIZING_FIXED(width), CLAY_SIZING_FIXED(cfg->iconsize) } } };
 
 	/* getsystraywidth() returns 1 when the tray has no icons */
 	if (width <= 1)
 		return;
 
-	tray.layout.sizing.width = CLAY_SIZING_FIXED(width);
-	CLAY_AUTO_ID(clay_style(&mod->style, 0)) {
+	box = ui_bar_modules_style(mod, NULL);
+	CLAY_AUTO_ID(clay_style(&box, 0)) {
 		/* ui_bar_draw() reads this element's position into systraypos */
 		CLAY(CLAY_ID("systray"), clay_style(&tray, 0)) {}
 	}
@@ -389,24 +394,16 @@ ui_bar_modules_layoutsystray(struct Module *mod, Monitor *m, bool updatecontent)
 Module
 ui_bar_modules_systray(unsigned int iconsize)
 {
+	SystrayConfig *cfg = ecalloc(1, sizeof(*cfg));
+
+	cfg->iconsize = iconsize;
 	return (Module){
+		.name = "systray",
 		.layoutfunc = ui_bar_modules_layoutsystray,
 		.monitormode = ModuleMonitorModeMain,
+		.config = cfg,
 		.drawonce = true,
 		.updateinterval = 0,
-		.children = {
-			.style = {
-				/* the width follows the tray's icons, see ui_bar_modules_layoutsystray() */
-				.layout = { .sizing = { .height = CLAY_SIZING_FIXED(iconsize) } },
-			},
-		},
-		.style = {
-			.layout = {
-				.padding = {4, 4, 0, 0},
-				.childGap = 4,
-				.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-			},
-		}
 	};
 }
 
@@ -422,8 +419,8 @@ ui_bar_modules_setsystray(Module *modules[ModuleGroupLast])
 			if (mod->layoutfunc != ui_bar_modules_layoutsystray)
 				continue;
 			showsystray = 1;
-			setsystrayiconsize(mod->children.style.layout.sizing.height.size.minMax.max);
-			systrayspacing = mod->style.layout.childGap;
+			setsystrayiconsize(((SystrayConfig *)mod->config)->iconsize);
+			systrayspacing = ui_bar_modules_style(mod, NULL).layout.childGap;
 			systraymonitormode = mod->monitormode;
 			return;
 		}

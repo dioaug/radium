@@ -5,6 +5,7 @@
 #include "bar.h"
 #include "modules/errors.h"
 #include "modules/systray.h"
+#include "../styles.h"
 #include "../../util.h"
 #include "../../draw.h"
 #include "../../../lib/dynarray/dynarray.h"
@@ -21,16 +22,10 @@ static bool ui_bar_updating;
 static bool ui_bar_held;
 static bool ui_bar_unset = true;
 static unsigned int ui_bar_generation;
+static Clay_Padding ui_bar_padding;
 
 Bar ui_bar = {
 	.dimensions = {0,1},
-	.style = {
-		.layout = {
-			.padding = {2, 2, 2, 2},
-			.childAlignment = { .y = CLAY_ALIGN_Y_CENTER },
-		},
-		.backgroundColor = {0.1, 0.1, 0.1, 1.0},
-	},
 };
 
 static Monitor *
@@ -64,14 +59,16 @@ ui_bar_layout(Monitor *m)
 		[ModuleGroupCenter] = CLAY_ALIGN_X_CENTER,
 		[ModuleGroupRight] = CLAY_ALIGN_X_RIGHT,
 	};
-	Clay_ElementDeclaration root = ui_bar.style;
+	Style bar = ui_styles_get((StyleSelector){ .element = ElementBar }, NULL), groupstyle;
+	Clay_ElementDeclaration root;
 
-	root.layout.sizing = (Clay_Sizing){
+	bar.layout.sizing = (Clay_Sizing){
 		.width = CLAY_SIZING_GROW(0),
 		.height = CLAY_SIZING_FIT(ui_bar.dimensions.height),
 	};
 
-	CLAY(CLAY_ID("bar"), root) {
+	CLAY(CLAY_ID("bar"), root = clay_style(&bar, 0)) {
+		ui_bar_padding = root.layout.padding;
 		for (int g = 0; g < LENGTH(ui_bar_modulegroups); g++) {
 			ModuleGroup *group = &ui_bar_modulegroups[g];
 
@@ -82,7 +79,8 @@ ui_bar_layout(Monitor *m)
 				},
 			}) {
 				if (dynarray_length(group->modules) > 0) {
-					CLAY(CLAY_IDI("group", g), clay_style(&group->style, 0)) {
+					groupstyle = ui_styles_get((StyleSelector){ .element = ElementGroup, .side = ui_bar_modules_groupnames[g] }, NULL);
+					CLAY(CLAY_IDI("group", g), clay_style(&groupstyle, 0)) {
 						for (int i = 0; i < dynarray_length(group->modules); i++) {
 							Module *mod = &group->modules[i];
 							Monitor *on = ui_bar_modulemon(mod->monitormode);
@@ -106,7 +104,7 @@ ui_bar_contentheight(void)
 
 	for (int g = 0; g < LENGTH(ui_bar_modulegroups); g++)
 		h = MAX(h, Clay_GetElementData(CLAY_IDI("column", g)).boundingBox.height);
-	return ceilf(h + ui_bar.style.layout.padding.top + ui_bar.style.layout.padding.bottom);
+	return ceilf(h + ui_bar_padding.top + ui_bar_padding.bottom);
 }
 
 void
@@ -200,6 +198,9 @@ ui_bar_setmodules(Module *modules[ModuleGroupLast])
 		dynarray_push(right, modules[ModuleGroupRight][i]);
 	dynarray_destroy(modules[ModuleGroupRight]);
 	modules[ModuleGroupRight] = right;
+	for (int g = 0; g < ModuleGroupLast; g++)
+		for (int i = 0; i < dynarray_length(modules[g]); i++)
+			modules[g][i].group = g;
 	ui_bar_modules_setsystray(modules);
 	for (int g = 0; g < LENGTH(ui_bar_modulegroups); g++) {
 		if (ui_bar_modulegroups[g].modules)
@@ -209,6 +210,21 @@ ui_bar_setmodules(Module *modules[ModuleGroupLast])
 	ui_bar_generation++;
 	ui_bar_press.win = None;
 	ui_bar_unset = false;
+	ui_bar_drawall();
+	if (!ui_bar_held && mons && mons->barwin)
+		updatesystray(0);
+}
+
+void
+ui_bar_restyle(void)
+{
+	Module *modules[ModuleGroupLast];
+
+	if (ui_bar_modulegroups[ModuleGroupLeft].modules) {
+		for (int g = 0; g < ModuleGroupLast; g++)
+			modules[g] = ui_bar_modulegroups[g].modules;
+		ui_bar_modules_setsystray(modules);
+	}
 	ui_bar_drawall();
 	if (!ui_bar_held && mons && mons->barwin)
 		updatesystray(0);
@@ -230,7 +246,6 @@ ui_bar_setup(void)
 {
 	Module *modules[ModuleGroupLast];
 
-	ui_bar_modules_setup(ui_bar_modulegroups);
 	if (!ui_bar_unset)
 		return;
 	ui_bar_modules_fallback(modules);

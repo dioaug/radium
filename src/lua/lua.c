@@ -94,6 +94,9 @@ rlua_init(const char *config)
 	lua_newtable(state);
 	lua_setfield(state, LUA_REGISTRYINDEX, STARTUP);
 	lua_settop(state, 0);
+	if (luaL_dostring(state, "require(\"radium\").theme = require(\"radium.themes.default\")()") != LUA_OK)
+		ui_errors_add(NULL, "%s", lua_tostring(state, -1));
+	lua_settop(state, 0);
 
 	if (!(path = pushconfigpath(state, config))) {
 		checkconfig(state);

@@ -57,6 +57,7 @@ local modules = {}
 
 ---@class radium.bar.tagsconfig
 ---@field hidevacant? boolean Hides the tags without windows, except the viewed ones
+---@field style? radium.theme.properties Styles the box around the tags, over the theme
 
 ---@class radium.bar.tagsargs
 ---@field [1] radium.bar.tag[]
@@ -77,18 +78,27 @@ local modules = {}
 ---@return radium.bar.module
 function modules.tags(args) end
 
+---@class radium.bar.wintitleconfig
+---@field style? radium.theme.properties Styles the module, over the theme
+
+---@class radium.bar.wintitleargs
+---@field config? radium.bar.wintitleconfig
+
 ---Shows the title of each monitor's selected window, and hides itself when the
 ---monitor has no selected window or the title is empty.
 ---
 ---```lua
 ---radium.bar.modules.wintitle()
 ---```
+---@param args? radium.bar.wintitleargs
 ---@return radium.bar.module
-function modules.wintitle() end
+function modules.wintitle(args) end
 
 ---@class radium.bar.customconfig
 ---@field updateinterval? number Seconds between the module's updates
 ---@field onclick? fun() Runs when the module is left-clicked
+---@field id? string Names the module for the theme, like `"bar modules module.custom#clock"`
+---@field style? radium.theme.properties Styles the module, over the theme
 
 ---@class radium.bar.customargs
 ---@field [1] string|fun(): any A string to be used as the content, or a function that returns it
@@ -109,6 +119,7 @@ function modules.custom(args) end
 
 ---@class radium.bar.systrayconfig
 ---@field iconsize? integer The icons' width and height in pixels, 16 by default
+---@field style? radium.theme.properties Styles the module, over the theme
 
 ---@class radium.bar.systrayargs
 ---@field config? radium.bar.systrayconfig

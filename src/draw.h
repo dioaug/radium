@@ -34,10 +34,12 @@ typedef struct {
 } Drw;
 
 typedef struct {
+	unsigned int set;
 	Clay_Color backgroundColor;
 	Clay_CornerRadius cornerRadius;
 	Clay_BorderElementConfig border;
 	Clay_Color textColor;
+	Clay_Padding padding;
 } StateStyle;
 
 typedef struct {
@@ -53,6 +55,8 @@ typedef struct {
 } Style;
 
 enum { ClaySubdued = 1 << 0, ClaySelected = 1 << 1 }; /* states for clay_style(), hover follows the pointer */
+enum { SetBackgroundColor = 1 << 0, SetCornerRadius = 1 << 1, SetBorderColor = 1 << 2,
+	SetBorderWidth = 1 << 3, SetTextColor = 1 << 4, SetPadding = 1 << 5 };
 enum { WeightThin = 1, WeightExtraLight, WeightLight, WeightRegular, WeightMedium,
 	WeightSemiBold, WeightBold, WeightExtraBold, WeightBlack };
 enum { StyleNormal = 1, StyleOblique, StyleItalic };

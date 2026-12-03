@@ -4,6 +4,7 @@
 
 #include "../../core.h"
 #include "../../draw.h"
+#include "../styles.h"
 #include "../../../lib/clay/clay.h"
 
 struct Module;
@@ -29,7 +30,6 @@ typedef void (*ModFreeFunc)(struct Module *mod);
 typedef struct {
 	// char **elements;
 	// size_t num_elements;
-	Style style;
 	char *content;
 } ModuleChildren;
 
@@ -44,13 +44,15 @@ typedef struct Module {
 	double updateinterval;
 	double nextupdate;
 	bool updatecontent;
-	Style style;
+	int group;
+	const char *name;
+	const char *id;
+	StyleProps style;
 	void *config;
 } Module;
 
 typedef struct {
 	Module *modules;
-	Style style;
 } ModuleGroup;
 
 enum ModuleGroupType {
@@ -67,11 +69,9 @@ enum ModuleMonitorMode {
 };
 
 extern const Clay_TextElementConfig ui_bar_modules_text;
-extern const float ui_bar_modules_boxradius;
-extern const Clay_Color ui_bar_modules_boxbg;
-extern const Clay_Color ui_bar_modules_boxbd;
+extern const char *const ui_bar_modules_groupnames[ModuleGroupLast];
 
 void ui_bar_modules_clickable(Module *mod, int child);
 void ui_bar_modules_free(Module *mod);
-void ui_bar_modules_setup(ModuleGroup *groups);
 void ui_bar_modules_fallback(Module *modules[ModuleGroupLast]);
+Style ui_bar_modules_style(Module *mod, const char *item);

@@ -1,5 +1,6 @@
 /* See LICENSE file for copyright and license details. */
 #include <stdlib.h>
+#include <string.h>
 #include <lua.h>
 #include <lauxlib.h>
 
@@ -13,6 +14,7 @@
 #include "../../lib/dynarray/dynarray.h"
 #include "lua.h"
 #include "lua_bar.h"
+#include "lua_theme.h"
 
 #define MODULE "radium.bar.module"
 
@@ -28,11 +30,44 @@ module_gc(lua_State *L)
 	return 0;
 }
 
+static StyleProps
+configstyle(lua_State *L, int config)
+{
+	StyleProps style = {0};
+	int base = lua_gettop(L);
+
+	if (!lua_istable(L, config))
+		return style;
+	lua_getfield(L, config, "style");
+	luaL_argcheck(L, lua_isnil(L, -1) || lua_istable(L, -1), 1, "config.style must be a table");
+	if (lua_istable(L, -1))
+		rlua_theme_props(L, base + 1, &style, "config.style.", rlua_where(L));
+	lua_settop(L, base);
+	return style;
+}
+
+static const char *
+configid(lua_State *L, int config)
+{
+	const char *id = NULL;
+
+	if (!lua_istable(L, config))
+		return NULL;
+	if (lua_getfield(L, config, "id") != LUA_TNIL) {
+		id = lua_type(L, -1) == LUA_TSTRING ? lua_tostring(L, -1) : NULL;
+		luaL_argcheck(L, id && id[0] && !id[strcspn(id, " \t\n#.")], 1, "config.id must be a non-empty string without spaces, # or .");
+		id = ui_styles_intern(id);
+	}
+	lua_pop(L, 1);
+	return id;
+}
+
 static int
 modules_tags(lua_State *L)
 {
 	const char *at, *id;
 	const Layout *mode;
+	StyleProps style;
 	Module *mod;
 	int i, n, idtype, titletype, layouttype, modetype;
 
@@ -45,6 +80,7 @@ modules_tags(lua_State *L)
 		lua_getfield(L, 3, "hidevacant");
 	else
 		lua_pushnil(L);
+	style = configstyle(L, 3);
 	at = rlua_where(L);
 	if (!rlua_loading())
 		ui_errors_add(at, "Cannot create tags after radium started, create them in the config");
@@ -86,6 +122,7 @@ modules_tags(lua_State *L)
 	lua_settop(L, 4);
 	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
 	*mod = ui_bar_modules_tags(lua_toboolean(L, 4));
+	mod->style = style;
 	luaL_setmetatable(L, MODULE);
 	return 1;
 }
@@ -93,9 +130,19 @@ modules_tags(lua_State *L)
 static int
 modules_wintitle(lua_State *L)
 {
-	Module *mod = lua_newuserdatauv(L, sizeof(*mod), 0);
+	StyleProps style = {0};
+	Module *mod;
 
+	if (!lua_isnoneornil(L, 1))
+		luaL_checktype(L, 1, LUA_TTABLE);
+	lua_settop(L, 1);
+	if (lua_istable(L, 1) && lua_getfield(L, 1, "config") != LUA_TNIL) {
+		luaL_argcheck(L, lua_istable(L, 2), 1, "config must be a table");
+		style = configstyle(L, 2);
+	}
+	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
 	*mod = ui_bar_modules_wintitle();
+	mod->style = style;
 	luaL_setmetatable(L, MODULE);
 	return 1;
 }
@@ -126,7 +173,9 @@ static int
 modules_custom(lua_State *L)
 {
 	CustomConfig *cfg = NULL;
+	StyleProps style;
 	Module *mod;
+	const char *id;
 	char *text = NULL;
 	int contenttype;
 
@@ -143,6 +192,8 @@ modules_custom(lua_State *L)
 		lua_settop(L, 5);
 	luaL_argcheck(L, lua_isnil(L, 4) || lua_type(L, 4) == LUA_TNUMBER, 1, "config.updateinterval must be a number");
 	luaL_argcheck(L, lua_isnil(L, 5) || lua_isfunction(L, 5), 1, "config.onclick must be a function");
+	id = configid(L, 3);
+	style = configstyle(L, 3);
 	if (contenttype == LUA_TFUNCTION || lua_isfunction(L, 5)) {
 		cfg = ecalloc(1, sizeof(*cfg));
 		cfg->content = cfg->onclick = LUA_NOREF;
@@ -158,6 +209,8 @@ modules_custom(lua_State *L)
 	}
 	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
 	*mod = ui_bar_modules_custom(contenttype == LUA_TSTRING ? lua_tostring(L, 2) : text ? text : "", lua_tonumber(L, 4));
+	mod->id = id;
+	mod->style = style;
 	free(text);
 	luaL_setmetatable(L, MODULE);
 	if (cfg) {
@@ -174,6 +227,7 @@ modules_custom(lua_State *L)
 static int
 modules_systray(lua_State *L)
 {
+	StyleProps style = {0};
 	Module *mod;
 	lua_Integer iconsize = 16;
 	int isint;
@@ -187,9 +241,11 @@ modules_systray(lua_State *L)
 			iconsize = lua_tointegerx(L, 3, &isint);
 			luaL_argcheck(L, lua_type(L, 3) == LUA_TNUMBER && isint && iconsize > 0, 1, "config.iconsize must be a positive integer");
 		}
+		style = configstyle(L, 2);
 	}
 	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
 	*mod = ui_bar_modules_systray(iconsize);
+	mod->style = style;
 	luaL_setmetatable(L, MODULE);
 	return 1;
 }

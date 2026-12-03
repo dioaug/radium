@@ -6,6 +6,8 @@
 static void
 ui_bar_modules_layouttime(struct Module *mod, Monitor *m, bool updatecontent)
 {
+	Style box;
+
 	if (updatecontent) {
 		time_t raw_time;
 		struct tm * time_info;
@@ -19,10 +21,9 @@ ui_bar_modules_layouttime(struct Module *mod, Monitor *m, bool updatecontent)
 		snprintf(mod->children.content, 100, "%s", buffer);
 	}
 
-	CLAY_AUTO_ID(clay_style(&mod->style, 0)) {
-		CLAY_AUTO_ID(clay_style(&mod->children.style, 0)) {
-			CLAY_TEXT(clay_string(mod->children.content), clay_text_style(&mod->children.style, ui_bar_modules_text, 0));
-		}
+	box = ui_bar_modules_style(mod, NULL);
+	CLAY_AUTO_ID(clay_style(&box, 0)) {
+		CLAY_TEXT(clay_string(mod->children.content), clay_text_style(&box, ui_bar_modules_text, 0));
 	}
 }
 
@@ -33,41 +34,10 @@ ui_bar_modules_time(void)
 
 	snprintf(content, 100, "0");
 	return (Module){
+		.name = "time",
 		.layoutfunc = ui_bar_modules_layouttime,
 		.drawonce = true,
 		.updateinterval = 1,
-		.children = {
-			.content = content,
-			// .elements = boxtest,
-			// .num_elements = LENGTH(boxtest),
-			.style = {
-				.layout = {
-					.padding = { .left = 8, .right = 8, .top = 3, .bottom = 3 },
-					.childGap = 0,
-					.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-				},
-				.base = {
-					.backgroundColor = ui_bar_modules_boxbg,
-					.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-					.border = { .color = {0.2, 0.2, 0.2, 0.0}, .width = CLAY_BORDER_OUTSIDE(2) },
-				},
-				.hover = {
-					.border = { .color = {0.2, 0.2, 0.2, 1.0}, .width = CLAY_BORDER_OUTSIDE(2) },
-					.textColor = {1.0, 1.0, 1.0, 1.0},
-				},
-			},
-		},
-		.style = {
-			.layout = {
-				.padding = {0, 0, 0, 0},
-				.childGap = 2,
-				.childAlignment = { .y = CLAY_ALIGN_Y_TOP },
-			},
-			.base = {
-				.backgroundColor = ui_bar_modules_boxbg,
-				.cornerRadius = CLAY_CORNER_RADIUS(ui_bar_modules_boxradius),
-				.border = { .color = ui_bar_modules_boxbd, .width = CLAY_BORDER_OUTSIDE(0) },
-			},
-		}
+		.children = { .content = content },
 	};
 }
