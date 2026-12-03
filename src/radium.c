@@ -20,7 +20,7 @@ reloadconfig(const char *config)
 {
 	static int checkerror = -1;
 	Tag old[MAXTAGS];
-	unsigned int n;
+	unsigned int i, n;
 
 	ui_bar_hold(1);
 	ui_errors_hold(1);
@@ -34,7 +34,9 @@ reloadconfig(const char *config)
 	}
 	n = unloadconfig(old);
 	rlua_cleanup();
-	rlua_init(config);
+	if (!rlua_init(config) && !ntags)
+		for (i = 0; i < n; i++)
+			addtag(old[i].id, old[i].title, old[i].layout, old[i].mode);
 	applyconfig(old, n);
 }
 

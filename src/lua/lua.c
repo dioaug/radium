@@ -77,10 +77,11 @@ pushconfigpath(lua_State *L, const char *config)
 	return NULL;
 }
 
-void
+int
 rlua_init(const char *config)
 {
 	const char *path, *slash, *dir;
+	int ok;
 
 	if (!(state = luaL_newstate()))
 		die("radium: cannot create the Lua state");
@@ -100,7 +101,7 @@ rlua_init(const char *config)
 
 	if (!(path = pushconfigpath(state, config))) {
 		checkconfig(state);
-		return;
+		return 1;
 	}
 	if ((slash = strrchr(path, '/')))
 		dir = lua_pushlstring(state, path, slash - path + 1);
@@ -113,11 +114,12 @@ rlua_init(const char *config)
 	lua_pop(state, 2);
 	lua_setfield(state, LUA_REGISTRYINDEX, CONFIGDIR);
 	loading = 1;
-	if (luaL_loadfile(state, path) != LUA_OK || lua_pcall(state, 0, 0, 0) != LUA_OK)
+	if (!(ok = luaL_loadfile(state, path) == LUA_OK && lua_pcall(state, 0, 0, 0) == LUA_OK))
 		ui_errors_add(NULL, "%s", lua_tostring(state, -1));
 	loading = 0;
 	lua_settop(state, 0);
 	checkconfig(state);
+	return ok;
 }
 
 int
