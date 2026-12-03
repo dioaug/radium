@@ -226,8 +226,8 @@ updatesystray(int updatebar)
 	XSelectInput(dpy, systray->win, SubstructureNotifyMask|EnterWindowMask|LeaveWindowMask);
 	XChangeProperty(dpy, systray->win, netatom[NetSystemTrayOrientation], XA_CARDINAL, 32,
 			PropModeReplace, (unsigned char *)&systrayorientation, 1);
-	// XChangeProperty(dpy, systray->win, netatom[NetSystemTrayVisual], XA_VISUALID, 32,
-	// 		PropModeReplace, (unsigned char *)&visual->visualid, 1);
+	XChangeProperty(dpy, systray->win, netatom[NetSystemTrayVisual], XA_VISUALID, 32,
+			PropModeReplace, (unsigned char *)&visual->visualid, 1);
 	XChangeProperty(dpy, systray->win, netatom[NetWMWindowType], XA_ATOM, 32,
 			PropModeReplace, (unsigned char *)&netatom[NetWMWindowTypeToolbar], 1);
 	XMapRaised(dpy, systray->win);

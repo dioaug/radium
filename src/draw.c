@@ -28,12 +28,15 @@ drw_create(Display *dpy, int screen, Window root, unsigned int w, unsigned int h
 	drw->root = root;
 	drw->w = w;
 	drw->h = h;
+	drw->visual = visual;
+	drw->depth = depth;
+	drw->cmap = cmap;
 
 	drw->sur = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
 	drw->ctx = cairo_create(drw->sur);
 	cairo_set_line_width(drw->ctx, 1);
 
-	drw->sur_b = cairo_xlib_surface_create(dpy, root, DefaultVisual(dpy, screen), w, h);
+	drw->sur_b = cairo_xlib_surface_create(dpy, root, visual, w, h);
 	drw->ctx_b = cairo_create(drw->sur_b);
 	cairo_surface_destroy(drw->sur_b);
 
@@ -239,8 +242,10 @@ drw_map(Drw *drw, Window win, int x, int y, unsigned int w, unsigned int h) {
 	if(!drw)
 		return;
 	cairo_xlib_surface_set_drawable(drw->sur_b, win, w, h);
+	cairo_set_operator(drw->ctx_b, CAIRO_OPERATOR_SOURCE);
 	cairo_set_source_surface(drw->ctx_b, drw->sur, x, y);
 	cairo_paint(drw->ctx_b);
+	cairo_surface_flush(drw->sur_b);
 	XSync(drw->dpy, False);
 }
 

@@ -52,8 +52,8 @@ return function(options)
         error("radium.themes.default: unknown colorscheme \"" .. tostring(o.colorscheme) .. "\", expected \"dark\" or \"light\"", 2)
     end
     local is = o.iconssize or 16
-    local bh = o.barheight or 26
-    local mh = o.modulesheight or 22
+    local bh = o.barheight or 24
+    local mh = o.modulesheight or 20
     local gap = o.modulesgap or 4
     local childgap = o.moduleschildrengap or 2
     local modulespadding = { 0, o.modulespaddingx or 8 }
@@ -111,7 +111,7 @@ return function(options)
                 hover = boxwithborder,
             }),
             style("bar modules module.wintitle", {
-                maxwidth = 320,
+                maxwidth = 410,
             }),
             style("bar modules module.errors", {
                 padding = modulespadding,
@@ -123,13 +123,14 @@ return function(options)
                 hover = { backgroundcolor = c.error, bordercolor = "#00000000", textcolor = c.errorselectedtext },
             }),
             style("bar modules module.systray", {
-                padding = modulespadding,
+                padding = { 0, 4 },
                 gap = childgap,
+
                 bordercolor = boxwithborder.bordercolor,
                 borderwidth = boxwithborder.borderwidth,
                 textcolor = boxwithborder.textcolor,
             }),
-            style("bar modules module.systray icon", { size = is }),
+            style("bar modules module.systray icon", { size = is, padding = 2, }),
         },
     }
 end

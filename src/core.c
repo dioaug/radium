@@ -3,6 +3,7 @@
 #include <X11/Xutil.h>
 #include <X11/cursorfont.h>
 #include <X11/extensions/shape.h>
+#include <X11/extensions/Xrender.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdio.h>
@@ -2822,7 +2823,8 @@ void
 xinitvisual()
 {
 	XVisualInfo *infos;
-	int nitems;
+	XRenderPictFormat *fmt;
+	int nitems, i;
 
 	XVisualInfo tpl = {
 		.screen = screen,
@@ -2833,7 +2835,15 @@ xinitvisual()
 
 	infos = XGetVisualInfo(dpy, masks, &tpl, &nitems);
 	visual = NULL;
-
+	for (i = 0; i < nitems; i++) {
+		fmt = XRenderFindVisualFormat(dpy, infos[i].visual);
+		if (fmt && fmt->type == PictTypeDirect && fmt->direct.alphaMask) {
+			visual = infos[i].visual;
+			depth = infos[i].depth;
+			cmap = XCreateColormap(dpy, root, visual, AllocNone);
+			break;
+		}
+	}
 	XFree(infos);
 
 	if (! visual) {
