@@ -366,15 +366,35 @@ ui_bar_motionnotify(XEvent *e)
 	return 1;
 }
 
+static Monitor *
+ui_bar_crossingmon(Window w)
+{
+	Monitor *m = ui_bar_wintomon(w);
+
+	return m ? m : systraywintomon(w);
+}
+
+static bool
+ui_bar_pointerover(Monitor *m)
+{
+	Window r, child;
+	int x, y, wx, wy;
+	unsigned int mask;
+
+	if (!XQueryPointer(dpy, DefaultRootWindow(dpy), &r, &child, &x, &y, &wx, &wy, &mask) || !child)
+		return false;
+	return child == m->barwin || systraywintomon(child) == m;
+}
+
 int
 ui_bar_enternotify(XEvent *e)
 {
 	XCrossingEvent *ev = &e->xcrossing;
 	Monitor *m;
 
-	if (!(m = ui_bar_wintomon(ev->window)))
+	if (!(m = ui_bar_crossingmon(ev->window)))
 		return 0;
-	if (clay_pointer_move(&m->barpointer, ev->x, ev->y))
+	if (clay_pointer_move(&m->barpointer, ev->x_root - m->wx, ev->y_root - m->by))
 		ui_bar_draw(m);
 	return 1;
 }
@@ -385,9 +405,9 @@ ui_bar_leavenotify(XEvent *e)
 	XCrossingEvent *ev = &e->xcrossing;
 	Monitor *m;
 
-	if (!(m = ui_bar_wintomon(ev->window)))
+	if (!(m = ui_bar_crossingmon(ev->window)))
 		return 0;
-	if (clay_pointer_leave(&m->barpointer))
+	if (ev->detail != NotifyInferior && !ui_bar_pointerover(m) && clay_pointer_leave(&m->barpointer))
 		ui_bar_draw(m);
 	return 1;
 }

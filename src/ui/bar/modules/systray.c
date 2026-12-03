@@ -47,6 +47,12 @@ systraytomon(void)
 	return m ? m : selmon;
 }
 
+Monitor *
+systraywintomon(Window w)
+{
+	return showsystray && systray && w == systray->win ? systraytomon() : NULL;
+}
+
 static Client *
 wintosystrayicon(Window w) {
 	Client *i = NULL;
@@ -164,7 +170,7 @@ updatesystray(int updatebar)
 	systray->win = XCreateWindow(dpy, DefaultRootWindow(dpy), x, y, w, systrayiconsize, 0, depth,
 					InputOutput, visual,
 					CWOverrideRedirect|CWBackPixel|CWBorderPixel|CWColormap|CWEventMask, &wa);
-	XSelectInput(dpy, systray->win, SubstructureNotifyMask);
+	XSelectInput(dpy, systray->win, SubstructureNotifyMask|EnterWindowMask|LeaveWindowMask);
 	XChangeProperty(dpy, systray->win, netatom[NetSystemTrayOrientation], XA_CARDINAL, 32,
 			PropModeReplace, (unsigned char *)&systrayorientation, 1);
 	// XChangeProperty(dpy, systray->win, netatom[NetSystemTrayVisual], XA_VISUALID, 32,

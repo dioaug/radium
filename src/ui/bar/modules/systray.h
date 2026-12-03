@@ -20,6 +20,7 @@ void cleanupsystray(void);
 void setsystrayiconsize(unsigned int size);
 unsigned int getsystraywidth();
 void raisesystray(Monitor *m);
+Monitor *systraywintomon(Window w);
 void updatesystray(int updatebar);
 int systrayclientmessage(XEvent *e);
 int systraydestroynotify(XEvent *e);
