@@ -28,5 +28,5 @@ int systraypropertynotify(XEvent *e);
 int systrayresizerequest(XEvent *e);
 int systrayunmapnotify(XEvent *e);
 
-Module ui_bar_modules_systray(unsigned int iconsize);
+Module ui_bar_modules_systray(void);
 void ui_bar_modules_setsystray(Module *modules[ModuleGroupLast]);

@@ -5,6 +5,9 @@
 #include "../util.h"
 #include "../../lib/dynarray/dynarray.h"
 
+#define CENTERED { .layout = { .childAlignment = { CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER } } }
+#define FIXED(n) { .size = { .minMax = { n, n } }, .type = CLAY__SIZING_TYPE_FIXED }
+
 static const struct {
 	int element;
 	const char *name;
@@ -13,13 +16,14 @@ static const struct {
 } defaults[] = {
 	{ ElementBar, NULL, NULL, { .layout = { .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } } },
 	{ ElementGroup, NULL, NULL, { .layout = { .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } } },
-	{ ElementModule, "tags", NULL, { 0 } },
-	{ ElementItem, "tags", "tag", { 0 } },
-	{ ElementModule, "custom", NULL, { 0 } },
-	{ ElementModule, "time", NULL, { 0 } },
-	{ ElementModule, "wintitle", NULL, { 0 } },
-	{ ElementModule, "errors", NULL, { 0 } },
-	{ ElementModule, "systray", NULL, { 0 } },
+	{ ElementModule, "tags", NULL, CENTERED },
+	{ ElementItem, "tags", "tag", CENTERED },
+	{ ElementModule, "custom", NULL, CENTERED },
+	{ ElementModule, "time", NULL, CENTERED },
+	{ ElementModule, "wintitle", NULL, CENTERED },
+	{ ElementModule, "errors", NULL, CENTERED },
+	{ ElementModule, "systray", NULL, CENTERED },
+	{ ElementItem, "systray", "icon", { .layout = { .sizing = { FIXED(16), FIXED(16) } } } },
 };
 
 static const char *sides[] = { "left", "center", "right" };
@@ -53,8 +57,20 @@ applystate(StateStyle *s, const StateStyle *p)
 }
 
 static void
-apply(Style *s, const StyleProps *p)
+apply(Style *s, StyleProps *sizes, const StyleProps *p)
 {
+	if (p->set & SetWidth)
+		sizes->width = p->width;
+	if (p->set & SetMinWidth)
+		sizes->minwidth = p->minwidth;
+	if (p->set & SetMaxWidth)
+		sizes->maxwidth = p->maxwidth;
+	if (p->set & SetHeight)
+		sizes->height = p->height;
+	if (p->set & SetMinHeight)
+		sizes->minheight = p->minheight;
+	if (p->set & SetMaxHeight)
+		sizes->maxheight = p->maxheight;
 	if (p->set & SetFont)
 		s->font = p->font;
 	if (p->set & SetFontSize)
@@ -69,6 +85,20 @@ apply(Style *s, const StyleProps *p)
 	applystate(&s->subdued, &p->subdued);
 	applystate(&s->selected, &p->selected);
 	applystate(&s->hover, &p->hover);
+}
+
+static Clay_SizingAxis
+sizingaxis(Clay_SizingAxis a, float size, float min, float max)
+{
+	if (!size && a.type == CLAY__SIZING_TYPE_FIXED)
+		size = a.size.minMax.min;
+	if (max)
+		max = MAX(max, min);
+	if (size)
+		return (Clay_SizingAxis)FIXED(MAX(max ? MIN(size, max) : size, min));
+	if (min || max)
+		return (Clay_SizingAxis){ .size = { .minMax = { min, max } }, .type = CLAY__SIZING_TYPE_FIT };
+	return a;
 }
 
 static int
@@ -136,6 +166,7 @@ Style
 ui_styles_get(StyleSelector target, const StyleProps *override)
 {
 	Style s = {0};
+	StyleProps sizes = {0};
 	const StyleSelector *r;
 	size_t i;
 	int specificity;
@@ -149,10 +180,12 @@ ui_styles_get(StyleSelector target, const StyleProps *override)
 		for (i = 0; i < ntheme; i++) {
 			r = &theme[i].selector;
 			if ((r->side != NULL) + (r->name != NULL) + (r->id != NULL) == specificity && matches(r, &target))
-				apply(&s, &theme[i].props);
+				apply(&s, &sizes, &theme[i].props);
 		}
 	if (override)
-		apply(&s, override);
+		apply(&s, &sizes, override);
+	s.layout.sizing.width = sizingaxis(s.layout.sizing.width, sizes.width, sizes.minwidth, sizes.maxwidth);
+	s.layout.sizing.height = sizingaxis(s.layout.sizing.height, sizes.height, sizes.minheight, sizes.maxheight);
 	return s;
 }
 

@@ -23,6 +23,7 @@ static bool ui_bar_held;
 static bool ui_bar_unset = true;
 static unsigned int ui_bar_generation;
 static Clay_Padding ui_bar_padding;
+static Clay_SizingAxis ui_bar_height;
 
 Bar ui_bar = {
 	.dimensions = {0,1},
@@ -62,9 +63,10 @@ ui_bar_layout(Monitor *m)
 	Style bar = ui_styles_get((StyleSelector){ .element = ElementBar }, NULL), groupstyle;
 	Clay_ElementDeclaration root;
 
+	ui_bar_height = bar.layout.sizing.height;
 	bar.layout.sizing = (Clay_Sizing){
 		.width = CLAY_SIZING_GROW(0),
-		.height = CLAY_SIZING_FIT(ui_bar.dimensions.height),
+		.height = CLAY_SIZING_FIXED(ui_bar.dimensions.height),
 	};
 
 	CLAY(CLAY_ID("bar"), root = clay_style(&bar, 0)) {
@@ -98,13 +100,14 @@ ui_bar_layout(Monitor *m)
 }
 
 static int
-ui_bar_contentheight(void)
+ui_bar_fitheight(void)
 {
 	float h = 0;
 
 	for (int g = 0; g < LENGTH(ui_bar_modulegroups); g++)
 		h = MAX(h, Clay_GetElementData(CLAY_IDI("column", g)).boundingBox.height);
-	return ceilf(h + ui_bar_padding.top + ui_bar_padding.bottom);
+	h = MAX(ceilf(h + ui_bar_padding.top + ui_bar_padding.bottom), ui_bar_height.size.minMax.min);
+	return ui_bar_height.size.minMax.max > 0 ? MIN(h, ui_bar_height.size.minMax.max) : h;
 }
 
 void
@@ -126,7 +129,7 @@ ui_bar_draw(Monitor *m)
 	ui_bar_layout(m);
 	cmds = clay_layout_end();
 
-	m->barh = ui_bar_contentheight();
+	m->barh = ui_bar_fitheight();
 	for (mon = mons; mon; mon = mon->next)
 		if (mon->showbar)
 			height = MAX(height, mon->barh);

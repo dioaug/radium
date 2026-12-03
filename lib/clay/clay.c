@@ -13,3 +13,17 @@ clay_open_elements(int32_t *n)
 	*n = context->openLayoutElementStack.length;
 	return context->openLayoutElementStack.internalArray;
 }
+
+uint32_t
+clay_open_clip(void)
+{
+	Clay_Context *context = Clay_GetCurrentContext();
+	Clay_LayoutElement *e;
+
+	for (int32_t i = context->openLayoutElementStack.length - 2; i >= 0; i--) {
+		e = Clay_LayoutElementArray_Get(&context->layoutElements, context->openLayoutElementStack.internalArray[i]);
+		if (e->config.clip.horizontal || e->config.clip.vertical)
+			return e->id;
+	}
+	return 0;
+}

@@ -118,19 +118,16 @@ function modules.wintitle(args) end
 function modules.custom(args) end
 
 ---@class radium.bar.systrayconfig
----@field iconsize? integer The icons' width and height in pixels, 16 by default
 ---@field style? radium.theme.properties Styles the module, over the theme
 
 ---@class radium.bar.systrayargs
 ---@field config? radium.bar.systrayconfig
 
 ---Shows the system tray's icons on the first monitor, and hides itself while the tray
----has no icons.
+---has no icons. The theme sizes the icons:
 ---
 ---```lua
----radium.bar.modules.systray({ config = {
----    iconsize = 16,
----} })
+---radium.theme.style("bar modules module.systray icon", { size = 16 })
 ---```
 ---@param args? radium.bar.systrayargs
 ---@return radium.bar.module

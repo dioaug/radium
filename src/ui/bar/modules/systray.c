@@ -31,10 +31,6 @@ struct Systray {
 	Client *icons;
 };
 
-typedef struct {
-	unsigned int iconsize;
-} SystrayConfig;
-
 static Systray *systray = NULL;
 static unsigned long systrayorientation = _NET_SYSTEM_TRAY_ORIENTATION_HORZ;
 Atom xatom[XLast];
@@ -376,9 +372,8 @@ systrayunmapnotify(XEvent *e)
 static void
 ui_bar_modules_layoutsystray(struct Module *mod, Monitor *m, bool updatecontent)
 {
-	SystrayConfig *cfg = mod->config;
 	unsigned int width = getsystraywidth();
-	Style box, tray = { .layout = { .sizing = { CLAY_SIZING_FIXED(width), CLAY_SIZING_FIXED(cfg->iconsize) } } };
+	Style box, tray = { .layout = { .sizing = { CLAY_SIZING_FIXED(width), CLAY_SIZING_FIXED(systrayiconsize) } } };
 
 	/* getsystraywidth() returns 1 when the tray has no icons */
 	if (width <= 1)
@@ -392,16 +387,12 @@ ui_bar_modules_layoutsystray(struct Module *mod, Monitor *m, bool updatecontent)
 }
 
 Module
-ui_bar_modules_systray(unsigned int iconsize)
+ui_bar_modules_systray(void)
 {
-	SystrayConfig *cfg = ecalloc(1, sizeof(*cfg));
-
-	cfg->iconsize = iconsize;
 	return (Module){
 		.name = "systray",
 		.layoutfunc = ui_bar_modules_layoutsystray,
 		.monitormode = ModuleMonitorModeMain,
-		.config = cfg,
 		.drawonce = true,
 		.updateinterval = 0,
 	};
@@ -419,7 +410,7 @@ ui_bar_modules_setsystray(Module *modules[ModuleGroupLast])
 			if (mod->layoutfunc != ui_bar_modules_layoutsystray)
 				continue;
 			showsystray = 1;
-			setsystrayiconsize(((SystrayConfig *)mod->config)->iconsize);
+			setsystrayiconsize(ui_bar_modules_style(mod, "icon").layout.sizing.height.size.minMax.max);
 			systrayspacing = ui_bar_modules_style(mod, NULL).layout.childGap;
 			systraymonitormode = mod->monitormode;
 			return;

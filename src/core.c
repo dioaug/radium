@@ -2668,8 +2668,6 @@ updatetitle(Client *c)
 	for (p = c->name; *p; p++)
 		if ((unsigned char)*p < ' ')
 			*p = ' ';
-	if (strlen(c->name) >= titlemaxlength)
-		strncpy(&c->name[titlemaxlength - 2], "...", 4);
 }
 
 void

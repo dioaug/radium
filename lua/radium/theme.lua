@@ -28,7 +28,7 @@ local theme = {}
 ---"bar modules.left module.tags". A more specific selector wins, and the later style wins
 ---between equally specific ones.
 ---@alias radium.theme.selector
----| "bar"
+---| "bar" # Fits its content's height unless a height is set, and always spans the monitor
 ---| "bar modules" # The left, center and right groups of modules
 ---| "bar modules.left"
 ---| "bar modules.center"
@@ -39,6 +39,7 @@ local theme = {}
 ---| "bar modules module.custom" # Every custom module, and "bar modules module.custom#id" the one with that `config.id`
 ---| "bar modules module.wintitle"
 ---| "bar modules module.systray"
+---| "bar modules module.systray icon" # Each tray icon. Icons are square, so only the height counts
 ---| "bar modules module.errors"
 ---| "bar modules module.time"
 ---| string
@@ -63,6 +64,13 @@ local theme = {}
 ---@field fontweight? "thin"|"extralight"|"light"|"regular"|"medium"|"semibold"|"bold"|"extrabold"|"black"
 ---@field fontstyle? "normal"|"oblique"|"italic"
 ---@field gap? integer The space between children elements, like the tags in "bar modules module.tags"
+---@field width? integer A fixed width in pixels.
+---@field minwidth? integer
+---@field maxwidth? integer
+---@field height? integer A fixed height in pixels.
+---@field minheight? integer
+---@field maxheight? integer Content that doesn't fit is cut off
+---@field size? integer The width and the height in pixels. A `width` or `height` in the same style wins over it
 ---@field hover? radium.theme.state A hover style
 ---@field selected? radium.theme.state A selected style for modules that implements it
 ---@field subdued? radium.theme.state A subdued style for modules that implements it

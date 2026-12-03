@@ -7,7 +7,9 @@
 #include "../draw.h"
 
 enum { ElementNone, ElementBar, ElementGroup, ElementModule, ElementItem };
-enum { SetFont = 1 << 0, SetFontSize = 1 << 1, SetFontWeight = 1 << 2, SetFontStyle = 1 << 3, SetGap = 1 << 4 };
+enum { SetFont = 1 << 0, SetFontSize = 1 << 1, SetFontWeight = 1 << 2, SetFontStyle = 1 << 3, SetGap = 1 << 4,
+	SetWidth = 1 << 5, SetMinWidth = 1 << 6, SetMaxWidth = 1 << 7,
+	SetHeight = 1 << 8, SetMinHeight = 1 << 9, SetMaxHeight = 1 << 10 };
 
 typedef struct {
 	unsigned int set;
@@ -16,6 +18,12 @@ typedef struct {
 	uint16_t fontweight;
 	uint16_t fontstyle;
 	uint16_t gap;
+	uint16_t width;
+	uint16_t minwidth;
+	uint16_t maxwidth;
+	uint16_t height;
+	uint16_t minheight;
+	uint16_t maxheight;
 	StateStyle base;
 	StateStyle subdued;
 	StateStyle selected;

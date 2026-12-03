@@ -202,7 +202,7 @@ ui_errors_render(Clay_RenderCommandArray cmds)
 				;
 			x = cmd->boundingBox.x + drw_textextents(drw, t->stringContents.chars, start, t->fontId, t->fontSize).width;
 			drw_text(drw, roundf(x), roundf(cmd->boundingBox.y), t->stringContents.chars + start, end - start,
-				t->fontId, t->fontSize, accent[start] ? ui_errors_accentcolor : t->textColor);
+				t->fontId, t->fontSize, accent[start] ? ui_errors_accentcolor : t->textColor, 0);
 		}
 	}
 }

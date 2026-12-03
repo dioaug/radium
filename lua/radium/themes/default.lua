@@ -31,10 +31,14 @@ local colorschemes = {
 ---@field colorscheme? "dark"|"light" Defaults to "dark"
 ---@field font? string
 ---@field fontsize? integer
+---@field iconssize? integer Defaults to 16
+---@field barheight? integer Defaults to 26
+---@field modulesheight? integer The height of each group, module and tag. Defaults to 22
+---@field modulesgap? integer The space between modules. Defaults to 4
+---@field modulespaddingx? integer The space at the left and right inside each module. Defaults to 8
+---@field moduleschildrengap? integer The space between the items inside a module, like tags and tray icons. Defaults to 2 between tags and 4 between tray icons
 ---@field cornerradius? radium.theme.sides
 ---@field borderwidth? radium.theme.sides
----@field padding? radium.theme.sides Inside each module and tag
----@field gap? integer Between modules
 
 ---```lua
 ---radium.theme = require("radium.themes.default")({ colorscheme = "light", font = "Inter" })
@@ -47,18 +51,28 @@ return function(options)
     if not c then
         error("radium.themes.default: unknown colorscheme \"" .. tostring(o.colorscheme) .. "\", expected \"dark\" or \"light\"", 2)
     end
+    local is = o.iconssize or 16
+    local bh = o.barheight or 26
+    local mh = o.modulesheight or 22
+    local gap = o.modulesgap or 4
+    local childgap = o.moduleschildrengap or 2
+    local modulespadding = { 0, o.modulespaddingx or 8 }
     local cornerradius = o.cornerradius or 6
     local borderwidth = o.borderwidth or 2
-    local padding = o.padding or { 4, 8 }
-    local gap = o.gap or 4
 
-    local hover = { bordercolor = c.border, borderwidth = borderwidth, textcolor = c.text }
-    local pill = {
+    local boxwithborder = {
+        bordercolor = c.border,
+        borderwidth = borderwidth,
+        textcolor = c.text
+    }
+    local box = {
         textcolor = c.text,
-        padding = padding,
+        padding = modulespadding,
         backgroundcolor = c.module,
         cornerradius = cornerradius,
-        hover = hover,
+        height = mh,
+
+        hover = boxwithborder,
     }
 
     return {
@@ -67,39 +81,55 @@ return function(options)
                 backgroundcolor = c.bar,
                 font = o.font,
                 fontsize = o.fontsize,
-                padding = 2,
+                padding = { 0, 2 },
+                height = bh,
             }),
-            style("bar modules", { backgroundcolor = c.group, cornerradius = cornerradius, gap = gap }),
-            style("bar modules module", pill),
-            style("bar modules module.tags", { 
-                backgroundcolor = c.group, 
-                cornerradius = cornerradius, 
-                gap = 2, 
+            style("bar modules", {
+                backgroundcolor = c.group,
+                cornerradius = cornerradius,
+                gap = gap,
+                padding = { 0, 2 },
+                height = mh,
+            }),
+            style("bar modules module", box),
+            style("bar modules module.tags", {
+                gap = childgap,
                 padding = 0,
 
                 hover = {
                     bordercolor = "#00000000"
-                }
+                },
             }),
             style("bar modules module.tags tag", {
-                padding = padding,
+                padding = modulespadding,
                 cornerradius = cornerradius,
                 textcolor = c.text,
+                height = mh,
 
                 subdued = { textcolor = c.subduedtext },
                 selected = { backgroundcolor = c.accent, textcolor = c.text },
-                hover = hover,
+                hover = boxwithborder,
+            }),
+            style("bar modules module.wintitle", {
+                maxwidth = 320,
             }),
             style("bar modules module.errors", {
-                padding = padding,
+                padding = modulespadding,
                 backgroundcolor = c.errorbackground,
                 cornerradius = cornerradius,
                 textcolor = c.error,
-                
-                selected = { backgroundcolor = c.error, textcolor = c.errorselectedtext },
-                hover = { backgroundcolor = c.error, textcolor = c.errorselectedtext },
+
+                selected = { backgroundcolor = c.error, bordercolor = "#00000000", textcolor = c.errorselectedtext },
+                hover = { backgroundcolor = c.error, bordercolor = "#00000000", textcolor = c.errorselectedtext },
             }),
-            style("bar modules module.systray", { padding = { 0, 4 }, gap = gap }),
+            style("bar modules module.systray", {
+                padding = modulespadding,
+                gap = childgap,
+                bordercolor = boxwithborder.bordercolor,
+                borderwidth = boxwithborder.borderwidth,
+                textcolor = boxwithborder.textcolor,
+            }),
+            style("bar modules module.systray icon", { size = is }),
         },
     }
 end

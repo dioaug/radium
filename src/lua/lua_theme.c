@@ -16,7 +16,8 @@
 #define STYLE "radium.theme.style"
 
 static const char *states[] = { "hover", "selected", "subdued" };
-static const char *stylewide[] = { "font", "fontsize", "fontweight", "fontstyle", "gap" };
+static const char *stylewide[] = { "font", "fontsize", "fontweight", "fontstyle", "gap",
+	"width", "minwidth", "maxwidth", "height", "minheight", "maxheight", "size" };
 static const char *weights[] = { "thin", "extralight", "light", "regular", "medium", "semibold", "bold", "extrabold", "black" };
 static const char *fontstyles[] = { "normal", "oblique", "italic" };
 
@@ -75,6 +76,19 @@ color(lua_State *L, const char *at, const char *name, Clay_Color *c, unsigned in
 		ui_errors_add(at, "**%s** must be a color, like \"#ffffff\" or \"#000000ff\"", name);
 	else
 		*set |= bit;
+}
+
+static void
+pixels(lua_State *L, const char *at, const char *name, int min, uint16_t *v, unsigned int *set, unsigned int bit)
+{
+	lua_Number n;
+
+	if (!number(L, -1, 1, min, &n))
+		ui_errors_add(at, min ? "**%s** must be a positive integer" : "**%s** must be a non-negative integer", name);
+	else {
+		*v = n;
+		*set |= bit;
+	}
 }
 
 static void
@@ -141,6 +155,28 @@ parse(lua_State *L, int idx, StyleProps *p, StateStyle *st, const char *path, co
 			else {
 				p->gap = v[0];
 				p->set |= SetGap;
+			}
+		} else if (!strcmp(key, "width"))
+			pixels(L, at, name, 1, &p->width, &p->set, SetWidth);
+		else if (!strcmp(key, "minwidth"))
+			pixels(L, at, name, 0, &p->minwidth, &p->set, SetMinWidth);
+		else if (!strcmp(key, "maxwidth"))
+			pixels(L, at, name, 1, &p->maxwidth, &p->set, SetMaxWidth);
+		else if (!strcmp(key, "height"))
+			pixels(L, at, name, 1, &p->height, &p->set, SetHeight);
+		else if (!strcmp(key, "minheight"))
+			pixels(L, at, name, 0, &p->minheight, &p->set, SetMinHeight);
+		else if (!strcmp(key, "maxheight"))
+			pixels(L, at, name, 1, &p->maxheight, &p->set, SetMaxHeight);
+		else if (!strcmp(key, "size")) {
+			if (!number(L, -1, 1, 1, &v[0]))
+				ui_errors_add(at, "**%s** must be a positive integer", name);
+			else {
+				if (!(p->set & SetWidth))
+					p->width = v[0];
+				if (!(p->set & SetHeight))
+					p->height = v[0];
+				p->set |= SetWidth | SetHeight;
 			}
 		} else if (!strcmp(key, "textcolor"))
 			color(L, at, name, &st->textColor, &st->set, SetTextColor);

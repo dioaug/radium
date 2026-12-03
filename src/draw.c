@@ -205,11 +205,16 @@ createlayout(Drw *drw, const char *text, int len, uint16_t font, uint16_t size)
 }
 
 void
-drw_text(Drw *drw, int x, int y, const char *text, int len, uint16_t font, uint16_t size, Clay_Color color) {
+drw_text(Drw *drw, int x, int y, const char *text, int len, uint16_t font, uint16_t size, Clay_Color color, int width) {
 	if (text == NULL || len == 0 || *text == '\0')
         return;
 
 	PangoLayout *layout = createlayout(drw, text, len, font, size);
+
+	if (width > 0) {
+		pango_layout_set_width(layout, width * PANGO_SCALE);
+		pango_layout_set_ellipsize(layout, PANGO_ELLIPSIZE_END);
+	}
 
     cairo_set_source_rgb(drw->ctx, color.r, color.g, color.b);
 	cairo_move_to(drw->ctx, x, y);
@@ -313,6 +318,28 @@ clay_layout_init(Drw *drw)
 	fontid(defaultfont, 0, 0);
 }
 
+typedef struct {
+	uint32_t box;
+	uint16_t padding;
+} ClayFit;
+
+static ClayFit clayfits[64];
+static int nclayfits;
+
+static int
+claytextwidth(const Clay_RenderCommand *cmd, int x)
+{
+	const ClayFit *fit = cmd->userData;
+	Clay_BoundingBox b;
+
+	if ((uintptr_t)fit - (uintptr_t)clayfits >= sizeof(clayfits))
+		return 0;
+	b = Clay_GetElementData((Clay_ElementId){ .id = fit->box }).boundingBox;
+	if (cmd->boundingBox.x + cmd->boundingBox.width <= b.x + b.width - fit->padding + 0.01f)
+		return 0;
+	return MAX(roundf(b.x + b.width) - fit->padding - x, 1);
+}
+
 void
 clay_layout_render(Drw *drw, Clay_RenderCommandArray cmds)
 {
@@ -342,7 +369,7 @@ clay_layout_render(Drw *drw, Clay_RenderCommandArray cmds)
 			Clay_TextRenderData *t = &cmd->renderData.text;
 
 			drw_text(drw, px.x, px.y, t->stringContents.chars, t->stringContents.length,
-				t->fontId, t->fontSize, t->textColor);
+				t->fontId, t->fontSize, t->textColor, claytextwidth(cmd, px.x));
 			break;
 		}
 		case CLAY_RENDER_COMMAND_TYPE_SCISSOR_START:
@@ -383,6 +410,7 @@ typedef struct {
 } Fnt;
 
 const int32_t *clay_open_elements(int32_t *n);
+uint32_t clay_open_clip(void);
 
 static Fnt fonts[64];
 static int nfonts;
@@ -493,7 +521,7 @@ clayhovered(const StateStyle *hover, bool selected)
 		if (claynext[i].id == id)
 			return hovered;
 	if (claynnext < LENGTH(claynext))
-		claynext[claynnext] = (ClayHoverable){ .id = id, .selected = selected, .hovered = hovered };
+		claynext[claynnext] = (ClayHoverable){ .id = id, .clip = clay_open_clip(), .selected = selected, .hovered = hovered };
 	claynnext++;
 	return hovered;
 }
@@ -526,12 +554,32 @@ clay_layout_begin(ClayPointer *p, Clay_Dimensions size)
 		Clay_ResetMeasureTextCache();
 		measuredfontfiles = fontfiles;
 	}
+	Clay_UpdateScrollContainers(false, (Clay_Vector2){ 0, 0 }, 0);
 	claylayoutpointer = p;
 	claynnext = 0;
 	claynnextclick = 0;
+	nclayfits = 0;
 	nfonts = 0;
 	Clay_SetLayoutDimensions(size);
 	Clay_BeginLayout();
+}
+
+static Clay_BoundingBox
+claybox(uint32_t id, uint32_t clip)
+{
+	Clay_BoundingBox b = Clay_GetElementData((Clay_ElementId){ .id = id }).boundingBox, c;
+	float right, bottom;
+
+	if (!clip)
+		return b;
+	c = Clay_GetElementData((Clay_ElementId){ .id = clip }).boundingBox;
+	right = MIN(b.x + b.width, c.x + c.width);
+	bottom = MIN(b.y + b.height, c.y + c.height);
+	b.x = MAX(b.x, c.x);
+	b.y = MAX(b.y, c.y);
+	b.width = MAX(right - b.x, 0);
+	b.height = MAX(bottom - b.y, 0);
+	return b;
 }
 
 Clay_RenderCommandArray
@@ -544,12 +592,12 @@ clay_layout_end(void)
 		p->n = claynnext;
 		for (int i = 0; i < MIN(claynnext, (int)LENGTH(claynext)); i++) {
 			p->hoverables[i] = claynext[i];
-			p->hoverables[i].box = Clay_GetElementData((Clay_ElementId){ .id = claynext[i].id }).boundingBox;
+			p->hoverables[i].box = claybox(claynext[i].id, claynext[i].clip);
 		}
 		p->nclickables = MIN(claynnextclick, (int)LENGTH(claynextclick));
 		for (int i = 0; i < p->nclickables; i++) {
 			p->clickables[i] = claynextclick[i];
-			p->clickables[i].box = Clay_GetElementData((Clay_ElementId){ .id = claynextclick[i].id }).boundingBox;
+			p->clickables[i].box = claybox(claynextclick[i].id, claynextclick[i].clip);
 		}
 	}
 	claylayoutpointer = NULL;
@@ -571,10 +619,22 @@ claystate(const Style *s, int states)
 	return st;
 }
 
+static bool
+claybounded(Clay_SizingAxis a)
+{
+	return a.type == CLAY__SIZING_TYPE_FIXED || (a.type != CLAY__SIZING_TYPE_PERCENT && a.size.minMax.max > 0);
+}
+
 Clay_ElementDeclaration
 clay_style(const Style *s, int states)
 {
-	Clay_ElementDeclaration d = { .layout = s->layout };
+	Clay_ElementDeclaration d = {
+		.layout = s->layout,
+		.clip = {
+			.horizontal = claybounded(s->layout.sizing.width),
+			.vertical = claybounded(s->layout.sizing.height),
+		},
+	};
 	StateStyle st = claystate(s, states);
 	Fnt f = inheritedfont();
 	int32_t n;
@@ -612,6 +672,13 @@ clay_text_style(const Style *s, Clay_TextElementConfig text, int states)
 
 	text = clay_text(text);
 	clay_apply_state(&st, NULL, &text);
+	if (claybounded(s->layout.sizing.width) && nclayfits < LENGTH(clayfits)) {
+		clayfits[nclayfits] = (ClayFit){
+			.box = Clay_GetOpenElementId(),
+			.padding = st.set & SetPadding ? st.padding.right : s->layout.padding.right,
+		};
+		text.userData = &clayfits[nclayfits++];
+	}
 	return text;
 }
 
@@ -636,7 +703,7 @@ clay_clickable(void *data, int index)
 	if (claylayoutpointer == NULL)
 		return;
 	if (claynnextclick < LENGTH(claynextclick))
-		claynextclick[claynnextclick] = (ClayClickable){ .id = Clay_GetOpenElementId(), .data = data, .index = index };
+		claynextclick[claynnextclick] = (ClayClickable){ .id = Clay_GetOpenElementId(), .clip = clay_open_clip(), .data = data, .index = index };
 	claynnextclick++;
 }
 

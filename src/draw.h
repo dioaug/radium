@@ -63,6 +63,7 @@ enum { StyleNormal = 1, StyleOblique, StyleItalic };
 
 typedef struct {
 	uint32_t id;
+	uint32_t clip;
 	Clay_BoundingBox box;
 	bool selected;
 	bool hovered;
@@ -70,6 +71,7 @@ typedef struct {
 
 typedef struct {
 	uint32_t id;
+	uint32_t clip;
 	Clay_BoundingBox box;
 	void *data;
 	int index;
@@ -96,7 +98,7 @@ void drw_cur_free(Drw *drw, Cur *cursor);
 void drw_roundrect(Drw *drw, Clay_BoundingBox box, Clay_CornerRadius r, Clay_BorderWidth bw, Clay_Color bg_color, Clay_Color bd_color);
 bool drw_font_add(const char *path);
 void drw_font_clear(void);
-void drw_text(Drw *drw, int x, int y, const char *text, int len, uint16_t font, uint16_t size, Clay_Color color);
+void drw_text(Drw *drw, int x, int y, const char *text, int len, uint16_t font, uint16_t size, Clay_Color color, int width);
 Clay_Dimensions drw_textextents(Drw *drw, const char *text, int len, uint16_t font, uint16_t size);
 
 /* Map functions */

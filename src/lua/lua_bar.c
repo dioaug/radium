@@ -229,22 +229,16 @@ modules_systray(lua_State *L)
 {
 	StyleProps style = {0};
 	Module *mod;
-	lua_Integer iconsize = 16;
-	int isint;
 
 	if (!lua_isnoneornil(L, 1))
 		luaL_checktype(L, 1, LUA_TTABLE);
 	lua_settop(L, 1);
 	if (lua_istable(L, 1) && lua_getfield(L, 1, "config") != LUA_TNIL) {
 		luaL_argcheck(L, lua_istable(L, 2), 1, "config must be a table");
-		if (lua_getfield(L, 2, "iconsize") != LUA_TNIL) {
-			iconsize = lua_tointegerx(L, 3, &isint);
-			luaL_argcheck(L, lua_type(L, 3) == LUA_TNUMBER && isint && iconsize > 0, 1, "config.iconsize must be a positive integer");
-		}
 		style = configstyle(L, 2);
 	}
 	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
-	*mod = ui_bar_modules_systray(iconsize);
+	*mod = ui_bar_modules_systray();
 	mod->style = style;
 	luaL_setmetatable(L, MODULE);
 	return 1;
