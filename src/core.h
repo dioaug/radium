@@ -4,7 +4,6 @@
 
 #include "util.h"
 #include "draw.h"
-#include "core.h"
 
 /* macros */
 #define BUTTONMASK              (ButtonPressMask|ButtonReleaseMask)
@@ -227,7 +226,7 @@ Monitor *wintomon(Window w);
 int xerror(Display *dpy, XErrorEvent *ee);
 int xerrordummy(Display *dpy, XErrorEvent *ee);
 int xerrorstart(Display *dpy, XErrorEvent *ee);
-void xinitvisual();
+void xinitvisual(void);
 
 // USED IN CONFIG
 void spawn(const Arg *arg);

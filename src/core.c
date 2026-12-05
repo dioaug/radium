@@ -2118,7 +2118,7 @@ setkeybinds(Key *list)
 		keybinds = dynarray_create(Key);
 	if (!dynarray_length(keybinds))
 		for (i = 0; i < ndefaultkeybinds; i++)
-			dynarray_push_rval(keybinds, defaultkeybinds[i]);
+			dynarray_push(keybinds, defaultkeybinds[i]);
 	if (mons)
 		grabkeys();
 }

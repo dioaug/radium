@@ -115,7 +115,7 @@ addlayout(const char *id, const char *name, const char *symbol, void (*arrange)(
 		return 0;
 	if (!customlayouts)
 		customlayouts = dynarray_create(Layout);
-	dynarray_push_rval(customlayouts, ((Layout){ estrdup(id), estrdup(name), estrdup(symbol), arrange }));
+	dynarray_push(customlayouts, ((Layout){ estrdup(id), estrdup(name), estrdup(symbol), arrange }));
 	return 1;
 }
 

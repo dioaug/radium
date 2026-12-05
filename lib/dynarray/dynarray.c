@@ -60,7 +60,7 @@ void *_dynarray_resize(void *arr)
     return temp;
 }
 
-void *_dynarray_push(void *arr, void *xptr)
+void *_dynarray_push(void *arr, const void *xptr)
 {
     if (dynarray_length(arr) >= dynarray_capacity(arr))
         arr = _dynarray_resize(arr);

@@ -162,7 +162,7 @@ keybinds_bind(lua_State *L)
 		return 0;
 	}
 	i = lua_rawlen(L, bound) + 1;
-	dynarray_push_rval(list, ((Key){ mod, keysym, rlua_boundkeybind, { .i = i } }));
+	dynarray_push(list, ((Key){ mod, keysym, rlua_boundkeybind, { .i = i } }));
 	lua_createtable(L, 2, 0);
 	lua_rawgeti(L, 1, 3);
 	lua_rawseti(L, -2, 1);
@@ -302,7 +302,7 @@ rlua_keybinds_set(lua_State *L, int idx)
 		name = lua_pushfstring(L, "keybind number %d", i);
 		lua_rawgeti(L, idx, i);
 		if (checkkeybind(L, funcs + 2, list, name, at, &mod, &keysym)) {
-			dynarray_push_rval(list, ((Key){ mod, keysym, rlua_keybind, { .i = i } }));
+			dynarray_push(list, ((Key){ mod, keysym, rlua_keybind, { .i = i } }));
 			lua_rawgeti(L, funcs + 2, 3);
 			lua_rawseti(L, funcs, i);
 		}
