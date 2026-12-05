@@ -1,0 +1,7 @@
+[Desktop Entry]
+Encoding=UTF-8
+Name=Radium
+Comment=X11 window manager
+Exec=radium
+Icon=radiumwm
+Type=XSession
