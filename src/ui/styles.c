@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -206,6 +207,13 @@ ui_styles_intern(const char *s)
 	return copy;
 }
 
+unsigned long
+ui_styles_pixel(Clay_Color c)
+{
+	return (unsigned long)lroundf(c.a * 255) << 24 | lroundf(c.r * c.a * 255) << 16
+		| lroundf(c.g * c.a * 255) << 8 | lroundf(c.b * c.a * 255);
+}
+
 bool
 ui_styles_selector(const char *s, StyleSelector *selector)
 {
@@ -223,6 +231,10 @@ ui_styles_selector(const char *s, StyleSelector *selector)
 		p += strcspn(p, " \t\n");
 		if (*p)
 			*p++ = '\0';
+	}
+	if (n == 1 && !strcmp(words[0], "window")) {
+		*selector = (StyleSelector){ .element = ElementWindow };
+		return true;
 	}
 	if (n == 0 || strcmp(words[0], "bar"))
 		return false;

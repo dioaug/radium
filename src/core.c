@@ -33,6 +33,7 @@ static int (*xerrorxlib)(Display *, XErrorEvent *);
 static unsigned int numlockmask = 0;
 static unsigned int modkey;
 int resizestep;
+int borderwidth;
 static void (*handler[LASTEvent]) (XEvent *) = {
 	[ButtonPress] = buttonpress,
 	[ButtonRelease] = buttonrelease,
@@ -225,6 +226,7 @@ applyconfig(Tag *old, unsigned int n)
 	setnumdesktops();
 	setdesktopnames();
 	updatecurrentdesktop();
+	updateborders();
 	focus(NULL);
 	arrange(NULL);
 	ui_errors_hold(0);
@@ -370,7 +372,7 @@ arrangemon(Monitor *m)
 		/* <>< case; rather than providing an arrange function and upsetting other logic that tests for its presence, simply add borders here */
 		for (c = selmon->clients; c; c = c->next)
 			if (ISVISIBLE(c) && c->bw == 0)
-				resize(c, c->x, c->y, c->w - 2*borderpx, c->h - 2*borderpx, borderpx, 0);
+				resize(c, c->x, c->y, c->w - 2*borderwidth, c->h - 2*borderwidth, borderwidth, 0);
 }
 
 void
@@ -786,7 +788,7 @@ focus(Client *c)
 		detachstack(c);
 		attachstack(c);
 		grabbuttons(c, 1);
-		XSetWindowBorder(dpy, c->win, selbordercolor);
+		setborder(c, 1);
 		setfocus(c);
 	} else {
 		XSetInputFocus(dpy, root, RevertToPointerRoot, CurrentTime);
@@ -1168,11 +1170,11 @@ manage(Window w, XWindowAttributes *wa)
 		c->y = c->mon->wy + c->mon->wh - HEIGHT(c);
 	c->x = MAX(c->x, c->mon->wx);
 	c->y = MAX(c->y, c->mon->wy);
-	c->bw = borderpx;
+	c->bw = borderwidth;
 
 	wc.border_width = c->bw;
 	XConfigureWindow(dpy, w, CWBorderWidth, &wc);
-	XSetWindowBorder(dpy, w, normbordercolor);
+	setborder(c, 0);
 	configure(c); /* propagates border_width, if size doesn't change */
 	updatewindowtype(c);
 	updatesizehints(c);
@@ -2000,6 +2002,7 @@ setup(void)
 	XChangeWindowAttributes(dpy, root, CWEventMask|CWCursor, &wa);
 	XSelectInput(dpy, root, wa.event_mask);
 	grabkeys();
+	updateborders();
 	focus(NULL);
 }
 
@@ -2007,6 +2010,20 @@ void
 setviewport(void){
 	long data[] = { 0, 0 };
 	XChangeProperty(dpy, root, netatom[NetDesktopViewport], XA_CARDINAL, 32, PropModeReplace, (unsigned char *)data, 2);
+}
+
+void
+setborder(Client *c, int selected)
+{
+	Style s = ui_styles_get((StyleSelector){ .element = ElementWindow }, NULL);
+	const StateStyle *state = selected ? &s.selected : c == hovered ? &s.hover : &s.base;
+	unsigned long pixel = selected ? selbordercolor : c == hovered ? hoverbordercolor : normbordercolor;
+
+	if (!(state->set & SetBorderColor))
+		state = &s.base;
+	if (state->set & SetBorderColor)
+		pixel = ui_styles_pixel(state->border.color);
+	XSetWindowBorder(dpy, c->win, pixel);
 }
 
 void
@@ -2221,9 +2238,9 @@ togglefloating(const Arg *arg)
 	selmon->sel->isfloating = !selmon->sel->isfloating || selmon->sel->isfixed;
 	if (selmon->sel->isfloating)
 		resize(selmon->sel, selmon->sel->x, selmon->sel->y,
-			selmon->sel->w - 2 * (borderpx - selmon->sel->bw),
-			selmon->sel->h - 2 * (borderpx - selmon->sel->bw),
-			borderpx, 0);
+			selmon->sel->w - 2 * (borderwidth - selmon->sel->bw),
+			selmon->sel->h - 2 * (borderwidth - selmon->sel->bw),
+			borderwidth, 0);
 	arrange(selmon);
 }
 
@@ -2320,7 +2337,7 @@ unfocus(Client *c, int setfocus)
 	if (!c)
 		return;
 	grabbuttons(c, 0);
-	XSetWindowBorder(dpy, c->win, c == hovered ? hoverbordercolor : normbordercolor);
+	setborder(c, 0);
 	if (setfocus) {
 		XSetInputFocus(dpy, root, RevertToPointerRoot, CurrentTime);
 		XDeleteProperty(dpy, root, netatom[NetActiveWindow]);
@@ -2394,6 +2411,28 @@ unmapnotify(XEvent *e)
 		else
 			unmanage(c, 0);
 	}
+}
+
+void
+updateborders(void)
+{
+	Style s = ui_styles_get((StyleSelector){ .element = ElementWindow }, NULL);
+	Monitor *m;
+	Client *c;
+
+	borderwidth = s.base.set & SetBorderWidth ? s.base.border.width.top : borderpx;
+	for (m = mons; m; m = m->next)
+		for (c = m->clients; c; c = c->next) {
+			setborder(c, c == selmon->sel);
+			if (c->isfullscreen)
+				c->oldbw = borderwidth;
+			else if (c->bw != borderwidth) {
+				c->bw = borderwidth;
+				XSetWindowBorderWidth(dpy, c->win, c->bw);
+				configure(c);
+				updateresizewin(c);
+			}
+		}
 }
 
 void
@@ -2554,9 +2593,9 @@ updatehover(void)
 		return;
 	hovered = c;
 	if (old)
-		XSetWindowBorder(dpy, old->win, old == selmon->sel ? selbordercolor : normbordercolor);
+		setborder(old, old == selmon->sel);
 	if (c)
-		XSetWindowBorder(dpy, c->win, c == selmon->sel ? selbordercolor : hoverbordercolor);
+		setborder(c, c == selmon->sel);
 }
 
 void

@@ -12,6 +12,11 @@ local colorschemes = {
         error = "#ff4070",
         errorbackground = "#4b212c75",
         errorselectedtext = "#00000066",
+        window = {
+            border = "#333333",
+            hover = "#444444",
+            selected = "#90ff40",
+        },
     },
     light = {
         accent = "#cccccc",
@@ -24,8 +29,19 @@ local colorschemes = {
         error = "#d0234e",
         errorbackground = "#d0234e26",
         errorselectedtext = "#ffffffcc",
+        window = {
+            border = "#cccccc",
+            hover = "#aaaaaa",
+            selected = "#5fc41a",
+        },
     },
 }
+
+---@class radium.themes.default.window
+---@field borderwidth? integer Defaults to 2
+---@field bordercolornormal? radium.color
+---@field bordercolorhover? radium.color
+---@field bordercolorselected? radium.color
 
 ---@class radium.themes.default.options
 ---@field colorscheme? "dark"|"light" Defaults to "dark"
@@ -39,6 +55,7 @@ local colorschemes = {
 ---@field moduleschildrengap? integer The space between the items inside a module, like tags and tray icons. Defaults to 2 between tags and 4 between tray icons
 ---@field cornerradius? radium.theme.sides
 ---@field borderwidth? radium.theme.sides
+---@field window? radium.themes.default.window The windows' borders. What isn't set comes from the colorscheme
 
 ---```lua
 ---radium.theme = require("radium.themes.default")({ colorscheme = "light", font = "Inter" })
@@ -59,6 +76,7 @@ return function(options)
     local modulespadding = { 0, o.modulespaddingx or 8 }
     local cornerradius = o.cornerradius or 6
     local borderwidth = o.borderwidth or 2
+    local window = o.window or {}
 
     local boxwithborder = {
         bordercolor = c.border,
@@ -123,14 +141,22 @@ return function(options)
                 hover = { backgroundcolor = c.error, bordercolor = "#00000000", textcolor = c.errorselectedtext },
             }),
             style("bar modules module.systray", {
-                padding = { 0, 4 },
+                padding = { 0, 2 },
                 gap = childgap,
 
                 bordercolor = boxwithborder.bordercolor,
                 borderwidth = boxwithborder.borderwidth,
                 textcolor = boxwithborder.textcolor,
             }),
-            style("bar modules module.systray icon", { size = is, padding = 2, }),
+            style("bar modules module.systray icon", { size = is, padding = { 2, 4 }, }),
+
+            style("window", {
+                bordercolor = window.bordercolornormal or c.window.border,
+                borderwidth = window.borderwidth or 2,
+
+                selected = { bordercolor = window.bordercolorselected or c.window.selected },
+                hover = { bordercolor = window.bordercolorhover or c.window.hover },
+            }),
         },
     }
 end

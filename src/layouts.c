@@ -72,7 +72,7 @@ static void
 warp(Monitor *m, int axis, const int *pos, int *out, int n)
 {
 	const Dividers *d = tagdividers(m);
-	int i, k, size = axis ? m->wh : m->ww, min = 2 * (gappx + borderpx) + 32;
+	int i, k, size = axis ? m->wh : m->ww, min = 2 * (gappx + borderwidth) + 32;
 
 	for (i = 0; i < n; i++) {
 		out[i] = pos[i];
@@ -99,7 +99,7 @@ static void
 placegapped(Client *c, int x, int y, int w, int h)
 {
 	Monitor *m = c->mon;
-	int bw = borderpx, gap = gappx;
+	int bw = borderwidth, gap = gappx;
 	int l = x == m->wx ? gap : gap / 2;
 	int t = y == m->wy ? gap : gap / 2;
 	int r = x + w == m->wx + m->ww ? gap : gap / 2;
@@ -426,7 +426,7 @@ static void
 carouselplace(Client *c, int x, int y, int w, int h)
 {
 	XMoveWindow(dpy, c->win, x, y);
-	resize(c, x, y, w - 2 * borderpx, h - 2 * borderpx, borderpx, 0);
+	resize(c, x, y, w - 2 * borderwidth, h - 2 * borderwidth, borderwidth, 0);
 }
 
 void

@@ -6,6 +6,7 @@
 #include <lua.h>
 #include <lauxlib.h>
 
+#include "../core.h"
 #include "../ui/bar/bar.h"
 #include "../ui/errors.h"
 #include "../ui/styles.h"
@@ -217,6 +218,20 @@ rlua_theme_props(lua_State *L, int idx, StyleProps *p, const char *path, const c
 	parse(L, idx, p, &p->base, path, at);
 }
 
+static void
+checkwindow(StyleProps *p, const char *at)
+{
+	const Clay_BorderWidth *w = &p->base.border.width;
+
+	if (p->set || p->base.set & ~(SetBorderColor | SetBorderWidth)
+	|| (p->hover.set | p->selected.set) & ~SetBorderColor || p->subdued.set)
+		ui_errors_add(at, "Windows can only have **bordercolor**, **borderwidth**, **hover.bordercolor** and **selected.bordercolor**");
+	if (w->right != w->top || w->bottom != w->top || w->left != w->top) {
+		ui_errors_add(at, "**borderwidth** must be the same on every side of a window");
+		p->base.set &= ~SetBorderWidth;
+	}
+}
+
 static int
 theme_style(lua_State *L)
 {
@@ -231,6 +246,8 @@ theme_style(lua_State *L)
 	if (!ui_styles_selector(selector, &r->selector))
 		ui_errors_add(at, "Cannot style **%s**, nothing has that selector", selector);
 	parse(L, 2, &r->props, &r->props.base, "", at);
+	if (r->selector.element == ElementWindow)
+		checkwindow(&r->props, at);
 	luaL_setmetatable(L, STYLE);
 	return 1;
 }
@@ -264,6 +281,10 @@ rlua_theme_set(lua_State *L, int idx)
 	ui_styles_settheme(rules, n);
 	free(rules);
 	ui_bar_restyle();
+	if (!rlua_loading()) {
+		updateborders();
+		arrange(NULL);
+	}
 }
 
 int

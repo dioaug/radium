@@ -190,6 +190,7 @@ void restack(Monitor *m);
 int runbuttons(unsigned int click, const Arg *arg, unsigned int button, unsigned int state);
 int sendevent(Window w, Atom proto, int m, long d0, long d1, long d2, long d3, long d4);
 void sendmon(Client *c, Monitor *m);
+void setborder(Client *c, int selected);
 void setclientstate(Client *c, long state);
 void setcurrentdesktop(void);
 void setdesktopnames(void);
@@ -211,6 +212,7 @@ void unmapnotify(XEvent *e);
 void updatecurrentdesktop(void);
 void updatebarpos(Monitor *m);
 void updatebars(void);
+void updateborders(void);
 void updateclientlist(void);
 int updategeom(void);
 void updatehover(void);
@@ -276,6 +278,7 @@ extern Cur *cursor[CurLast];
 
 extern Monitor *mons, *selmon;
 extern int resizestep;
+extern int borderwidth;
 
 extern Atom netatom[NetLast];
 

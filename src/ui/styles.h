@@ -6,7 +6,7 @@
 
 #include "../draw.h"
 
-enum { ElementNone, ElementBar, ElementGroup, ElementModule, ElementItem };
+enum { ElementNone, ElementBar, ElementGroup, ElementModule, ElementItem, ElementWindow };
 enum { SetFont = 1 << 0, SetFontSize = 1 << 1, SetFontWeight = 1 << 2, SetFontStyle = 1 << 3, SetGap = 1 << 4,
 	SetWidth = 1 << 5, SetMinWidth = 1 << 6, SetMaxWidth = 1 << 7,
 	SetHeight = 1 << 8, SetMinHeight = 1 << 9, SetMaxHeight = 1 << 10 };
@@ -47,5 +47,6 @@ void ui_styles_cleanup(void);
 bool ui_styles_color(const char *s, Clay_Color *c);
 Style ui_styles_get(StyleSelector target, const StyleProps *override);
 const char *ui_styles_intern(const char *s);
+unsigned long ui_styles_pixel(Clay_Color c);
 bool ui_styles_selector(const char *s, StyleSelector *selector);
 void ui_styles_settheme(const StyleRule *rules, size_t n);
