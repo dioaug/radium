@@ -47,7 +47,7 @@ clean:
 
 dist: clean
 	$(Q)$(call msg,DIST,$(BLUE),radium-$(VERSION).tar.gz)mkdir -p radium-$(VERSION) && \
-		cp -R LICENSE Makefile README.md config.mk $(SRCDIR) $(LIBDIR) $(LUADIR) $(DOCSDIR) radium-$(VERSION) && \
+		cp -R LICENSE Makefile README.md config.mk radium.desktop radiumwm.svg $(SRCDIR) $(LIBDIR) $(LUADIR) $(DOCSDIR) radium-$(VERSION) && \
 		tar -cf radium-$(VERSION).tar radium-$(VERSION) && \
 		gzip radium-$(VERSION).tar && \
 		rm -rf radium-$(VERSION)
@@ -63,10 +63,18 @@ install: all
 		mkdir -p $(DESTDIR)$(DATAPREFIX) && \
 		cp -R $(LUADIR) $(DESTDIR)$(DATAPREFIX) && \
 		chmod -R u=rwX,go=rX $(DESTDIR)$(DATAPREFIX)
+	$(Q)$(call msg,INSTALL,$(GREEN),$(DESTDIR)$(XSESSIONSPREFIX)/radium.desktop)mkdir -p $(DESTDIR)$(XSESSIONSPREFIX) && \
+		cp -f radium.desktop $(DESTDIR)$(XSESSIONSPREFIX) && \
+		chmod 644 $(DESTDIR)$(XSESSIONSPREFIX)/radium.desktop
+	$(Q)$(call msg,INSTALL,$(GREEN),$(DESTDIR)$(ICONPREFIX)/radiumwm.svg)mkdir -p $(DESTDIR)$(ICONPREFIX) && \
+		cp -f radiumwm.svg $(DESTDIR)$(ICONPREFIX) && \
+		chmod 644 $(DESTDIR)$(ICONPREFIX)/radiumwm.svg
 
 uninstall:
 	$(Q)$(call msg,RM,$(RED),$(DESTDIR)$(PREFIX)/bin/radium)rm -f $(DESTDIR)$(PREFIX)/bin/radium
 	$(Q)$(call msg,RM,$(RED),$(DESTDIR)$(MANPREFIX)/man1/radium.1)rm -f $(DESTDIR)$(MANPREFIX)/man1/radium.1
 	$(Q)$(call msg,RM,$(RED),$(DESTDIR)$(DATAPREFIX))rm -rf $(DESTDIR)$(DATAPREFIX)
+	$(Q)$(call msg,RM,$(RED),$(DESTDIR)$(XSESSIONSPREFIX)/radium.desktop)rm -f $(DESTDIR)$(XSESSIONSPREFIX)/radium.desktop
+	$(Q)$(call msg,RM,$(RED),$(DESTDIR)$(ICONPREFIX)/radiumwm.svg)rm -f $(DESTDIR)$(ICONPREFIX)/radiumwm.svg
 
 .PHONY: all clean dist install uninstall

@@ -7,6 +7,8 @@ VERSION = 0.1
 PREFIX = /usr/local
 MANPREFIX = ${PREFIX}/share/man
 DATAPREFIX = ${PREFIX}/share/radium
+XSESSIONSPREFIX = /usr/share/xsessions
+ICONPREFIX = ${PREFIX}/share/icons/hicolor/scalable/apps
 
 X11INC = /usr/X11R6/include
 X11LIB = /usr/X11R6/lib
