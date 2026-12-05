@@ -135,4 +135,16 @@ function modules.custom(args) end
 ---@return radium.bar.module
 function modules.systray(args) end
 
+---Runs the content function of the custom modules with that `config.id` again and redraws
+---them, or of every custom module if no id is specified. 
+---
+---```lua
+---{ {}, "xf86audioraisevolume", function()
+---    os.execute("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+")
+---    radium.bar.modules.refresh("volume")
+---end }
+---```
+---@param id? string
+function modules.refresh(id) end
+
 return bar

@@ -264,6 +264,8 @@ ui_bar_now(void)
 	return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
+static bool ui_bar_runningcontent;
+
 static bool
 ui_bar_updatecontent(Module *mod, unsigned int generation)
 {
@@ -272,7 +274,9 @@ ui_bar_updatecontent(Module *mod, unsigned int generation)
 	mod->updatecontent = true;
 	if (!mod->updatefunc)
 		return true;
+	ui_bar_runningcontent = true;
 	content = mod->updatefunc(mod);
+	ui_bar_runningcontent = false;
 	if (generation != ui_bar_generation) {
 		free(content);
 		return false;
@@ -320,6 +324,39 @@ ui_bar_runupdateintervals(void)
 			ui_bar_draw(mons);
 	}
 	return next < 0 ? -1 : ceil((next - now) * 1000);
+}
+
+void
+ui_bar_refreshmodules(const char *id)
+{
+	unsigned int generation = ui_bar_generation;
+	int all = 0, onsel = 0, onmain = 0;
+	Monitor *on;
+	Module *mod;
+
+	if (ui_bar_runningcontent || ui_bar_updating)
+		return;
+	for (int g = 0; g < LENGTH(ui_bar_modulegroups); g++) {
+		for (int i = 0; i < dynarray_length(ui_bar_modulegroups[g].modules); i++) {
+			mod = &ui_bar_modulegroups[g].modules[i];
+			if (!mod->updatefunc || (id && (!mod->id || strcmp(mod->id, id))))
+				continue;
+			if (!ui_bar_updatecontent(mod, generation))
+				return;
+			on = ui_bar_modulemon(mod->monitormode);
+			all |= !on;
+			onsel |= on == selmon;
+			onmain |= on == mons;
+		}
+	}
+	if (all)
+		ui_bar_drawall();
+	else {
+		if (onsel)
+			ui_bar_draw(selmon);
+		if (onmain && mons != selmon)
+			ui_bar_draw(mons);
+	}
 }
 
 int

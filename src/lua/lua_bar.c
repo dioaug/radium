@@ -188,6 +188,13 @@ custom_free(Module *mod)
 }
 
 static int
+modules_refresh(lua_State *L)
+{
+	ui_bar_refreshmodules(luaL_optstring(L, 1, NULL));
+	return 0;
+}
+
+static int
 modules_custom(lua_State *L)
 {
 	CustomConfig *cfg = NULL;
@@ -380,6 +387,7 @@ luaopen_radium_bar(lua_State *L)
 		{ "wintitle", modules_wintitle },
 		{ "custom", modules_custom },
 		{ "systray", modules_systray },
+		{ "refresh", modules_refresh },
 		{ NULL, NULL }
 	};
 
