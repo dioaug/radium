@@ -17,3 +17,12 @@ prints version information to stderr, then exits.
 runs
 .I config
 instead of ~/.config/radium/init.lua.
+.SH FILES
+.TP
+.I ~/.config/radium/init.lua
+the configuration, or
+.I $XDG_CONFIG_HOME/radium/init.lua
+when XDG_CONFIG_HOME is set.
+.TP
+.I /usr/local/share/radium/init.lua
+the default configuration, run when the configuration doesn't exist.

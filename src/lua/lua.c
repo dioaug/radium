@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <lua.h>
 #include <lauxlib.h>
 #include <lualib.h>
@@ -66,15 +67,19 @@ checkconfig(lua_State *L)
 static const char *
 pushconfigpath(lua_State *L, const char *config)
 {
-	const char *dir;
+	const char *dir, *path = NULL;
 
 	if (config)
 		return lua_pushstring(L, config);
 	if ((dir = getenv("XDG_CONFIG_HOME")) && dir[0] == '/')
-		return lua_pushfstring(L, "%s/radium/init.lua", dir);
-	if ((dir = getenv("HOME")))
-		return lua_pushfstring(L, "%s/.config/radium/init.lua", dir);
-	return NULL;
+		path = lua_pushfstring(L, "%s/radium/init.lua", dir);
+	else if ((dir = getenv("HOME")))
+		path = lua_pushfstring(L, "%s/.config/radium/init.lua", dir);
+	if (path && !access(path, F_OK))
+		return path;
+	if (path)
+		lua_pop(L, 1);
+	return lua_pushstring(L, DEFAULTCONFIG);
 }
 
 int

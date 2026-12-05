@@ -47,7 +47,7 @@ clean:
 
 dist: clean
 	$(Q)$(call msg,DIST,$(BLUE),radium-$(VERSION).tar.gz)mkdir -p radium-$(VERSION) && \
-		cp -R LICENSE Makefile README.md config.mk radium.desktop radiumwm.svg $(SRCDIR) $(LIBDIR) $(LUADIR) $(DOCSDIR) radium-$(VERSION) && \
+		cp -R LICENSE Makefile README.md config.mk init.lua radium.desktop radiumwm.svg $(SRCDIR) $(LIBDIR) $(LUADIR) $(DOCSDIR) radium-$(VERSION) && \
 		tar -cf radium-$(VERSION).tar radium-$(VERSION) && \
 		gzip radium-$(VERSION).tar && \
 		rm -rf radium-$(VERSION)
@@ -63,6 +63,8 @@ install: all
 		mkdir -p $(DESTDIR)$(DATAPREFIX) && \
 		cp -R $(LUADIR) $(DESTDIR)$(DATAPREFIX) && \
 		chmod -R u=rwX,go=rX $(DESTDIR)$(DATAPREFIX)
+	$(Q)$(call msg,INSTALL,$(GREEN),$(DESTDIR)$(DATAPREFIX)/init.lua)cp -f init.lua $(DESTDIR)$(DATAPREFIX) && \
+		chmod 644 $(DESTDIR)$(DATAPREFIX)/init.lua
 	$(Q)$(call msg,INSTALL,$(GREEN),$(DESTDIR)$(XSESSIONSPREFIX)/radium.desktop)mkdir -p $(DESTDIR)$(XSESSIONSPREFIX) && \
 		cp -f radium.desktop $(DESTDIR)$(XSESSIONSPREFIX) && \
 		chmod 644 $(DESTDIR)$(XSESSIONSPREFIX)/radium.desktop
