@@ -108,8 +108,9 @@ function modules.wintitle(args) end
 ---@field [1] string|fun(): any A string to be used as the content, or a function that returns it
 ---@field config? radium.bar.customconfig
 
----Shows a text, and can run a function when it's clicked. The module is hidden while the text is
----empty, or when the function returns something that isn't text.
+---Shows a text, and can run a function when it's clicked or scrolled. The module is hidden while the
+---text is empty, or when the function returns something that isn't text. After a click or scroll
+---function runs, the content function runs again, so the text updates right away.
 ---
 ---```lua
 ---radium.bar.modules.custom({ function() return os.date("%H:%M:%S") end, config = {

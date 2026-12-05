@@ -264,6 +264,26 @@ ui_bar_now(void)
 	return ts.tv_sec + ts.tv_nsec / 1e9;
 }
 
+static bool
+ui_bar_updatecontent(Module *mod, unsigned int generation)
+{
+	char *content;
+
+	mod->updatecontent = true;
+	if (!mod->updatefunc)
+		return true;
+	content = mod->updatefunc(mod);
+	if (generation != ui_bar_generation) {
+		free(content);
+		return false;
+	}
+	if (content) {
+		free(mod->children.content);
+		mod->children.content = content;
+	}
+	return true;
+}
+
 int
 ui_bar_runupdateintervals(void)
 {
@@ -272,7 +292,6 @@ ui_bar_runupdateintervals(void)
 	int all = 0, onsel = 0, onmain = 0;
 	Monitor *on;
 	Module *mod;
-	char *content;
 
 	for (int g = 0; g < LENGTH(ui_bar_modulegroups); g++) {
 		for (int i = 0; i < dynarray_length(ui_bar_modulegroups[g].modules); i++) {
@@ -280,19 +299,9 @@ ui_bar_runupdateintervals(void)
 			if (mod->updateinterval <= 0)
 				continue;
 			if (mod->nextupdate <= now) {
-				mod->updatecontent = true;
 				mod->nextupdate = now + mod->updateinterval;
-				if (mod->updatefunc) {
-					content = mod->updatefunc(mod);
-					if (generation != ui_bar_generation) {
-						free(content);
-						return 0;
-					}
-					if (content) {
-						free(mod->children.content);
-						mod->children.content = content;
-					}
-				}
+				if (!ui_bar_updatecontent(mod, generation))
+					return 0;
 				on = ui_bar_modulemon(mod->monitormode);
 				all |= !on;
 				onsel |= on == selmon;
@@ -332,17 +341,27 @@ ui_bar_buttonrelease(XEvent *e)
 {
 	XButtonReleasedEvent *ev = &e->xbutton;
 	Window win = ui_bar_press.win;
-	Monitor *m;
-	void *mod;
+	unsigned int generation = ui_bar_generation;
+	Monitor *m, *on;
+	void *p;
+	Module *mod;
 	int child;
 
 	if (!win || ev->button != ui_bar_press.button)
 		return 0;
 	ui_bar_press.win = None;
-	if (ev->window == win && (m = ui_bar_wintomon(win))
-	&& clay_pointer_click(&m->barpointer, ev->x, ev->y, &mod, &child)
-	&& mod == ui_bar_press.mod && child == ui_bar_press.child)
-		((Module *)mod)->clickfunc(mod, m, child, ui_bar_press.button, ui_bar_press.state);
+	if (!(ev->window == win && (m = ui_bar_wintomon(win))
+	&& clay_pointer_click(&m->barpointer, ev->x, ev->y, &p, &child)
+	&& p == ui_bar_press.mod && child == ui_bar_press.child))
+		return 1;
+	mod = p;
+	if (mod->clickfunc(mod, m, child, ui_bar_press.button, ui_bar_press.state) && generation == ui_bar_generation
+	&& mod->updatefunc && ui_bar_updatecontent(mod, generation)) {
+		if ((on = ui_bar_modulemon(mod->monitormode)))
+			ui_bar_draw(on);
+		else
+			ui_bar_drawall();
+	}
 	return 1;
 }
 

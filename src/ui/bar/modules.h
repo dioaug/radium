@@ -14,8 +14,9 @@ struct Module;
 typedef void (*ModLayoutFunc)(struct Module *mod, Monitor *m, bool updatecontent);
 /* Handles a click on the module: child is the index of the clicked child,
  * or -1 for the module's own box around its children. button and state
- * are the X event's button and modifiers. */
-typedef void (*ModClickFunc)(struct Module *mod, Monitor *m, int child, unsigned int button, unsigned int state);
+ * are the X event's button and modifiers. Returns whether the click did
+ * something, which makes the bar update the module's content. */
+typedef bool (*ModClickFunc)(struct Module *mod, Monitor *m, int child, unsigned int button, unsigned int state);
 typedef char *(*ModUpdateFunc)(struct Module *mod);
 typedef void (*ModFreeFunc)(struct Module *mod);
 

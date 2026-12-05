@@ -41,11 +41,10 @@ ui_bar_modules_layouttags(struct Module *mod, Monitor *m, bool updatecontent)
 	}
 }
 
-static void
+static bool
 ui_bar_modules_clicktags(struct Module *mod, Monitor *m, int child, unsigned int button, unsigned int state)
 {
-	if (child >= 0)
-		runbuttons(ClkTagBar, &(Arg){ .ui = 1 << child }, button, state);
+	return child >= 0 && runbuttons(ClkTagBar, &(Arg){ .ui = 1 << child }, button, state);
 }
 
 Module

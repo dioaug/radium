@@ -444,7 +444,7 @@ ui_bar_modules_layoutsystray(struct Module *mod, Monitor *m, bool updatecontent)
 	}
 }
 
-static void
+static bool
 ui_bar_modules_clicksystray(struct Module *mod, Monitor *m, int child, unsigned int button, unsigned int state)
 {
 	static int xtest = -1;
@@ -457,12 +457,13 @@ ui_bar_modules_clicksystray(struct Module *mod, Monitor *m, int child, unsigned 
 		xtest = XTestQueryExtension(dpy, &x, &x, &x, &x);
 	for (i = systray ? systray->icons : NULL; i && child > 0; i = i->next, child--);
 	if (!xtest || !i || !XQueryPointer(dpy, root, &r, &c, &rx, &ry, &x, &y, &mask))
-		return;
+		return false;
 	XWarpPointer(dpy, None, i->win, 0, 0, 0, 0, i->w / 2, i->h / 2);
 	XTestFakeButtonEvent(dpy, button, True, CurrentTime);
 	XTestFakeButtonEvent(dpy, button, False, CurrentTime);
 	XWarpPointer(dpy, None, root, 0, 0, 0, 0, rx, ry);
 	XFlush(dpy);
+	return true;
 }
 
 

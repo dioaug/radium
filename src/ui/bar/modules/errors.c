@@ -21,11 +21,13 @@ ui_bar_modules_layouterrors(struct Module *mod, Monitor *m, bool updatecontent)
 	}
 }
 
-static void
+static bool
 ui_bar_modules_clickerrors(struct Module *mod, Monitor *m, int child, unsigned int button, unsigned int state)
 {
-	if (button == Button1)
-		ui_errors_toggle(m);
+	if (button != Button1)
+		return false;
+	ui_errors_toggle(m);
+	return true;
 }
 
 Module

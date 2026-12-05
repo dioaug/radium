@@ -164,7 +164,7 @@ custom_update(Module *mod)
 	return rlua_calltext(((CustomConfig *)mod->config)->content);
 }
 
-static void
+static bool
 custom_click(Module *mod, Monitor *m, int child, unsigned int button, unsigned int state)
 {
 	CustomConfig *cfg = mod->config;
@@ -172,8 +172,9 @@ custom_click(Module *mod, Monitor *m, int child, unsigned int button, unsigned i
 	for (int i = 0; i < LENGTH(customhandlers); i++)
 		if (customhandlers[i].button == button && cfg->handlers[i] != LUA_NOREF) {
 			rlua_callref(cfg->handlers[i]);
-			return;
+			return true;
 		}
+	return false;
 }
 
 static void
