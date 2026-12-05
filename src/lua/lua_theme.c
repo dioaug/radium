@@ -15,6 +15,7 @@
 #include "lua_theme.h"
 
 #define STYLE "radium.theme.style"
+#define COMPOSITED (SetOpacity | SetShadow | SetOutlineColor | SetOutlineWidth)
 
 static const char *states[] = { "hover", "selected", "subdued" };
 static const char *stylewide[] = { "font", "fontsize", "fontweight", "fontstyle", "gap",
@@ -89,6 +90,55 @@ pixels(lua_State *L, const char *at, const char *name, int min, uint16_t *v, uns
 	else {
 		*v = n;
 		*set |= bit;
+	}
+}
+
+static void
+shadow(lua_State *L, const char *at, const char *name, StateStyle *st)
+{
+	static const char *fields[] = { "x", "y", "blur", "spread" };
+	Shadow s = { .color = { 0, 0, 0, 1 } };
+	float *values[] = { &s.x, &s.y, &s.blur, &s.spread };
+	lua_Number v;
+	int i, ok = 1;
+
+	if (lua_isboolean(L, -1) && !lua_toboolean(L, -1)) {
+		st->shadow = (Shadow){0};
+		st->set |= SetShadow;
+		return;
+	}
+	if (!lua_istable(L, -1)) {
+		ui_errors_add(at, "**%s** must be a table like **{ x = 0, y = 4, blur = 16, spread = 0, color = \"#00000080\" }**, or false", name);
+		return;
+	}
+	lua_pushnil(L);
+	while (lua_next(L, -2)) {
+		if (lua_type(L, -2) != LUA_TSTRING) {
+			ui_errors_add(at, "Every **%s** property needs a name, like **blur = 16**", name);
+			ok = 0;
+		} else if ((i = nameindex(L, -2, fields, LENGTH(fields))) >= 0) {
+			if (number(L, -1, 0, i == 2 ? 0 : -65535, &v))
+				*values[i] = v;
+			else {
+				ui_errors_add(at, i == 2 ? "**%s.%s** must be a non-negative number" : "**%s.%s** must be a number",
+					name, fields[i]);
+				ok = 0;
+			}
+		} else if (!strcmp(lua_tostring(L, -2), "color")) {
+			if (lua_type(L, -1) != LUA_TSTRING || !ui_styles_color(lua_tostring(L, -1), &s.color)) {
+				ui_errors_add(at, "**%s.color** must be a color, like \"#000000\" or \"#00000080\"", name);
+				ok = 0;
+			}
+		} else {
+			ui_errors_add(at, "**%s.%s** isn't a shadow property, it takes x, y, blur, spread and color", name,
+				lua_tostring(L, -2));
+			ok = 0;
+		}
+		lua_pop(L, 1);
+	}
+	if (ok) {
+		st->shadow = s;
+		st->set |= SetShadow;
 	}
 }
 
@@ -206,6 +256,24 @@ parse(lua_State *L, int idx, StyleProps *p, StateStyle *st, const char *path, co
 				st->cornerRadius = (Clay_CornerRadius){ .topLeft = v[0], .topRight = v[1], .bottomRight = v[2], .bottomLeft = v[3] };
 				st->set |= SetCornerRadius;
 			}
+		} else if (!strcmp(key, "opacity")) {
+			if (lua_type(L, -1) != LUA_TNUMBER || lua_tonumber(L, -1) < 0 || lua_tonumber(L, -1) > 1)
+				ui_errors_add(at, "**%s** must be a number from 0 to 1", name);
+			else {
+				st->opacity = lua_tonumber(L, -1);
+				st->set |= SetOpacity;
+			}
+		} else if (!strcmp(key, "shadow"))
+			shadow(L, at, name, st);
+		else if (!strcmp(key, "outlinecolor"))
+			color(L, at, name, &st->outline.color, &st->set, SetOutlineColor);
+		else if (!strcmp(key, "outlinewidth")) {
+			if (!number(L, -1, 0, 0, &v[0]))
+				ui_errors_add(at, "**%s** must be a non-negative number", name);
+			else {
+				st->outline.width = v[0];
+				st->set |= SetOutlineWidth;
+			}
 		} else
 			ui_errors_add(at, "**%s** isn't a style property", name);
 		lua_pop(L, 1);
@@ -222,10 +290,11 @@ static void
 checkwindow(StyleProps *p, const char *at)
 {
 	const Clay_BorderWidth *w = &p->base.border.width;
+	unsigned int states = SetBorderColor | SetCornerRadius | COMPOSITED;
 
-	if (p->set || p->base.set & ~(SetBorderColor | SetBorderWidth)
-	|| (p->hover.set | p->selected.set) & ~SetBorderColor || p->subdued.set)
-		ui_errors_add(at, "Windows can only have **bordercolor**, **borderwidth**, **hover.bordercolor** and **selected.bordercolor**");
+	if (p->set || p->base.set & ~(states | SetBorderWidth) || (p->hover.set | p->selected.set) & ~states || p->subdued.set)
+		ui_errors_add(at, "Windows can only have **bordercolor**, **borderwidth**, **cornerradius**, **opacity**, **shadow**, "
+			"**outlinecolor** and **outlinewidth**, and **hover** and **selected** states without **borderwidth**");
 	if (w->right != w->top || w->bottom != w->top || w->left != w->top) {
 		ui_errors_add(at, "**borderwidth** must be the same on every side of a window");
 		p->base.set &= ~SetBorderWidth;
@@ -248,6 +317,8 @@ theme_style(lua_State *L)
 	parse(L, 2, &r->props, &r->props.base, "", at);
 	if (r->selector.element == ElementWindow)
 		checkwindow(&r->props, at);
+	else if ((r->props.base.set | r->props.hover.set | r->props.selected.set | r->props.subdued.set) & COMPOSITED)
+		ui_errors_add(at, "Only windows can have **opacity**, **shadow**, **outlinecolor** and **outlinewidth**");
 	luaL_setmetatable(L, STYLE);
 	return 1;
 }

@@ -42,7 +42,7 @@ local theme = {}
 ---| "bar modules module.systray icon" # The box around each tray icon. Its size, width and height set the icon (16 by 16 pixels by default)
 ---| "bar modules module.errors"
 ---| "bar modules module.time"
----| "window" # Every window. Takes `bordercolor`, `borderwidth`, `hover.bordercolor` and `selected.bordercolor`
+---| "window" # Every window. Takes `bordercolor`, `borderwidth`, `cornerradius`, `opacity`, `shadow`, `outlinecolor` and `outlinewidth`. All but the border need `radium.preferences.compositor`
 ---| string
 
 ---`"#rrggbb"` or `"#rrggbbaa"`, or the short `"#rgb"` and `"#rgba"`.
@@ -51,6 +51,18 @@ local theme = {}
 ---One number for every side, or 2 to 4 of them like CSS: `{ 5, 10 }` is `{ 5, 10, 5, 10 }`.
 ---@alias radium.theme.sides number|number[]
 
+---A shadow behind a windows. Numbers that aren't set are 0, and the default color is black.
+---
+---```lua
+---radium.theme.style("window", { shadow = { y = 4, blur = 16, color = "#00000080" } })
+---```
+---@class radium.theme.shadow
+---@field x? number Moves the shadow right, or left when negative
+---@field y? number Moves the shadow down, or up when negative
+---@field blur? number How far its edge fades out, in pixels
+---@field spread? number Grows the shadow on every side, or shrinks it when negative
+---@field color? radium.color
+
 ---@class radium.theme.state
 ---@field textcolor? radium.color
 ---@field backgroundcolor? radium.color
@@ -58,6 +70,10 @@ local theme = {}
 ---@field borderwidth? radium.theme.sides Top, right, bottom, left
 ---@field cornerradius? radium.theme.sides Top left, top right, bottom right, bottom left
 ---@field padding? radium.theme.sides Top, right, bottom, left
+---@field opacity? number Only for windows, from 0 to 1
+---@field shadow? radium.theme.shadow|false Only for windows, false removes it
+---@field outlinecolor? radium.color Only for windows, black if this isn't specified
+---@field outlinewidth? number Only for windows. A line around the border that takes no space. 0 if this isn't specified
 
 ---@class radium.theme.properties: radium.theme.state
 ---@field font? string A font family, like `"Inter"`, inherited by children elements

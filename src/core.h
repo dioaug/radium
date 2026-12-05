@@ -60,7 +60,7 @@ struct Client {
 	int bw, oldbw;
 	int tx, ty, tw, th, laidout;
 	unsigned int tags;
-	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen, isiconic;
+	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen, isiconic, squared;
 	Client *next;
 	Client *snext;
 	Monitor *mon;
@@ -279,6 +279,7 @@ extern Cur *cursor[CurLast];
 extern Monitor *mons, *selmon;
 extern int resizestep;
 extern int borderwidth;
+extern int compositing;
 
 extern Atom netatom[NetLast];
 

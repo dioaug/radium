@@ -11,6 +11,8 @@ SRC = $(wildcard $(SRCDIR)/*.c $(SRCDIR)/*/*.c $(SRCDIR)/*/*/*.c $(SRCDIR)/*/*/*
 LIBSRC = $(wildcard $(LIBDIR)/*/*.c)
 OBJ = $(patsubst $(SRCDIR)/%.c, $(BUILDDIR)/%.o, $(SRC)) \
 	$(patsubst %.c, $(BUILDDIR)/%.o, $(LIBSRC))
+SHADERSRC = $(wildcard $(SRCDIR)/compositor/shaders/*)
+SHADERS = $(patsubst $(SRCDIR)/%, $(BUILDDIR)/%.h, $(SHADERSRC))
 
 ifeq ($(shell test -t 2 && echo 1),1)
 RED = \033[31m
@@ -26,11 +28,22 @@ Q = @
 msg = printf '  $(2)%-7s$(RESET) %s\n' $(1) $(3);
 endif
 
-all: $(BIN)
+all: $(BIN) compile_flags.txt
+
+compile_flags.txt: config.mk Makefile
+	$(Q)$(call msg,GEN,$(BLUE),$@)printf '%s\n' $(CFLAGS) -I$(BUILDDIR)/compositor > $@
 
 $(BUILDDIR)/%.o: $(SRCDIR)/%.c
 	@mkdir -p $(@D)
 	$(Q)$(call msg,CC,$(GREEN),$<)$(CC) -c $(CFLAGS) $< -o $@
+
+$(BUILDDIR)/compositor/shaders/%.h: $(SRCDIR)/compositor/shaders/%
+	@mkdir -p $(@D)
+	$(Q)$(call msg,GEN,$(BLUE),$@)sed -e '/^#include "[^"]*"$$/!{s/\\/\\\\/g;s/"/\\"/g;s/.*/"&\\n"/;}' \
+		-e 's/^#include "\([^"]*\)"$$/#include "\1.h"/' $< > $@
+
+$(BUILDDIR)/compositor/render.o: $(SHADERS)
+$(BUILDDIR)/compositor/render.o: CFLAGS += -I$(BUILDDIR)/compositor
 
 $(BUILDDIR)/$(LIBDIR)/%.o: $(LIBDIR)/%.c
 	@mkdir -p $(@D)

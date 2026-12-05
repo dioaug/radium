@@ -12,6 +12,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #include "core.h"
+#include "compositor/compositor.h"
 #include "ui/bar/bar.h"
 #include "ui/bar/modules/systray.h"
 #include "ui/errors.h"
@@ -34,6 +35,7 @@ static unsigned int numlockmask = 0;
 static unsigned int modkey;
 int resizestep;
 int borderwidth;
+int compositing;
 static void (*handler[LASTEvent]) (XEvent *) = {
 	[ButtonPress] = buttonpress,
 	[ButtonRelease] = buttonrelease,
@@ -229,6 +231,7 @@ applyconfig(Tag *old, unsigned int n)
 	updateborders();
 	focus(NULL);
 	arrange(NULL);
+	compositor_enable(compositing);
 	ui_errors_hold(0);
 	ui_bar_hold(0);
 	updatesystray(0);
@@ -339,6 +342,12 @@ applysizehints(Client *c, int *x, int *y, int *w, int *h, int *bw, int interact)
 	return *x != c->x || *y != c->y || *w != c->w || *h != c->h || *bw != c->bw;
 }
 
+static int
+squared(Client *c)
+{
+	return c->isfullscreen || (LAYOUT(c->mon)->arrange == maximized && !c->isfloating);
+}
+
 void
 arrange(Monitor *m)
 {
@@ -373,6 +382,9 @@ arrangemon(Monitor *m)
 		for (c = selmon->clients; c; c = c->next)
 			if (ISVISIBLE(c) && c->bw == 0)
 				resize(c, c->x, c->y, c->w - 2*borderwidth, c->h - 2*borderwidth, borderwidth, 0);
+	for (c = m->clients; c; c = c->next)
+		if (c->squared != squared(c))
+			setborder(c, c == selmon->sel);
 }
 
 void
@@ -493,6 +505,7 @@ cleanup(void)
     // free(threads);
 	XDestroyWindow(dpy, wmcheckwin);
 	drw_free(drw);
+	compositor_cleanup();
 	XSync(dpy, False);
 	XSetInputFocus(dpy, PointerRoot, RevertToPointerRoot, CurrentTime);
 	XDeleteProperty(dpy, root, netatom[NetActiveWindow]);
@@ -2004,6 +2017,7 @@ setup(void)
 	grabkeys();
 	updateborders();
 	focus(NULL);
+	compositor_enable(compositing);
 }
 
 void
@@ -2012,18 +2026,46 @@ setviewport(void){
 	XChangeProperty(dpy, root, netatom[NetDesktopViewport], XA_CARDINAL, 32, PropModeReplace, (unsigned char *)data, 2);
 }
 
+static const StateStyle *
+stateprop(const StateStyle *state, const StateStyle *base, unsigned int bit)
+{
+	return state->set & bit ? state : base->set & bit ? base : NULL;
+}
+
+static Clay_Color
+pixelcolor(unsigned long pixel)
+{
+	float a = (pixel >> 24 & 0xff) / 255.0f, k = a > 0 ? 1 / (a * 255) : 0;
+
+	return (Clay_Color){ (pixel >> 16 & 0xff) * k, (pixel >> 8 & 0xff) * k, (pixel & 0xff) * k, a };
+}
+
 void
 setborder(Client *c, int selected)
 {
 	Style s = ui_styles_get((StyleSelector){ .element = ElementWindow }, NULL);
-	const StateStyle *state = selected ? &s.selected : c == hovered ? &s.hover : &s.base;
+	const StateStyle *state = selected ? &s.selected : c == hovered ? &s.hover : &s.base, *p;
 	unsigned long pixel = selected ? selbordercolor : c == hovered ? hoverbordercolor : normbordercolor;
+	Clay_Color border = pixelcolor(pixel);
+	CompositorStyle cs = { .opacity = 1 };
 
-	if (!(state->set & SetBorderColor))
-		state = &s.base;
-	if (state->set & SetBorderColor)
-		pixel = ui_styles_pixel(state->border.color);
+	if ((p = stateprop(state, &s.base, SetBorderColor))) {
+		border = p->border.color;
+		pixel = ui_styles_pixel(border);
+	}
 	XSetWindowBorder(dpy, c->win, pixel);
+	c->squared = squared(c);
+	if (!c->squared && (p = stateprop(state, &s.base, SetCornerRadius)))
+		cs.radius = p->cornerRadius;
+	if (!c->isfullscreen && (p = stateprop(state, &s.base, SetOpacity)))
+		cs.opacity = p->opacity;
+	if (!c->squared && (p = stateprop(state, &s.base, SetShadow)))
+		cs.shadow = p->shadow;
+	if (!c->squared && (p = stateprop(state, &s.base, SetOutlineWidth)) && p->outline.width > 0) {
+		cs.outline.width = p->outline.width;
+		cs.outline.color = (p = stateprop(state, &s.base, SetOutlineColor)) ? p->outline.color : (Clay_Color){ 0, 0, 0, 1 };
+	}
+	compositor_setstyle(c->win, &cs);
 }
 
 void
@@ -2044,6 +2086,7 @@ setfullscreen(Client *c, int fullscreen)
 		XChangeProperty(dpy, c->win, netatom[NetWMState], XA_ATOM, 32,
 			PropModeReplace, (unsigned char*)&netatom[NetWMFullscreen], 1);
 		c->isfullscreen = 1;
+		setborder(c, c == selmon->sel);
 		c->oldstate = c->isfloating;
 		c->isfloating = 1;
 		resizeclient(c, c->mon->mx, c->mon->my, c->mon->mw, c->mon->mh, 0);
@@ -2052,6 +2095,7 @@ setfullscreen(Client *c, int fullscreen)
 		XChangeProperty(dpy, c->win, netatom[NetWMState], XA_ATOM, 32,
 			PropModeReplace, (unsigned char*)0, 0);
 		c->isfullscreen = 0;
+		setborder(c, c == selmon->sel);
 		c->isfloating = c->oldstate;
 		c->x = c->oldx;
 		c->y = c->oldy;
@@ -2391,6 +2435,7 @@ unmanage(Client *c, int destroyed)
 		XDestroyWindow(dpy, c->resizewin);
 	if (c == hovered)
 		hovered = NULL;
+	compositor_unsetstyle(c->win);
 	free(c);
 	focus(NULL);
 	updateclientlist();
@@ -2828,6 +2873,8 @@ wintomon(Window w)
 int
 xerror(Display *dpy, XErrorEvent *ee)
 {
+	if (compositor_xerror(dpy, ee))
+		return 0;
 	if (ee->error_code == BadWindow
 	|| (ee->request_code == X_SetInputFocus && ee->error_code == BadMatch)
 	|| (ee->request_code == X_PolyText8 && ee->error_code == BadDrawable)

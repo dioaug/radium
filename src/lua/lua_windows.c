@@ -101,12 +101,18 @@ void
 rlua_windows_preferences(lua_State *L)
 {
 	lua_Integer step = defaultresizestep;
-	int base = lua_gettop(L), isint;
+	int base = lua_gettop(L), isint, composite = 1;
 
 	luaL_getsubtable(L, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
 	if (lua_getfield(L, -1, "radium") == LUA_TTABLE) {
 		lua_pushliteral(L, "preferences");
 		if (lua_rawget(L, -2) == LUA_TTABLE) {
+			lua_pushliteral(L, "compositor");
+			if (lua_rawget(L, -2) == LUA_TBOOLEAN)
+				composite = lua_toboolean(L, -1);
+			else if (!lua_isnil(L, -1))
+				ui_errors_add(NULL, "**radium.preferences.compositor** must be true or false, got %s", luaL_typename(L, -1));
+			lua_pop(L, 1);
 			lua_pushliteral(L, "windows");
 			if (lua_rawget(L, -2) == LUA_TTABLE) {
 				lua_pushliteral(L, "resizestep");
@@ -123,6 +129,7 @@ rlua_windows_preferences(lua_State *L)
 	}
 	lua_settop(L, base);
 	resizestep = step;
+	compositing = composite;
 }
 
 int

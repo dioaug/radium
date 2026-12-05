@@ -11,6 +11,7 @@
 local radium = {}
 
 ---@class radium.preferences
+---@field compositor? boolean Composites the windows, which draws the "window" style's `cornerradius`, `opacity`, `shadow` and outline and makes transparent windows see through, `true` if this isn't specified
 ---@field defaultlayout? radium.layoutid The layout of the tags that don't set one, `"spiral"` if this isn't specified
 ---@field modkey? radium.modkey The modifier that `"mod"` stands for in keybinds, `"mod4"` (Super) if this isn't specified
 ---@field windows? radium.preferences.windows

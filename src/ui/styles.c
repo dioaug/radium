@@ -54,6 +54,14 @@ applystate(StateStyle *s, const StateStyle *p)
 		s->textColor = p->textColor;
 	if (p->set & SetPadding)
 		s->padding = p->padding;
+	if (p->set & SetOpacity)
+		s->opacity = p->opacity;
+	if (p->set & SetShadow)
+		s->shadow = p->shadow;
+	if (p->set & SetOutlineColor)
+		s->outline.color = p->outline.color;
+	if (p->set & SetOutlineWidth)
+		s->outline.width = p->outline.width;
 	s->set |= p->set;
 }
 

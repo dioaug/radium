@@ -46,6 +46,7 @@ main(int argc, char *argv[])
 	const char *config = NULL;
 	char *path;
 
+	XInitThreads();
 	if (argc == 2 && !strcmp("-v", argv[1]))
 		die("radium-"VERSION);
 	else if (argc == 3 && !strcmp("-c", argv[1]))

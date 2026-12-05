@@ -16,6 +16,7 @@ local colorschemes = {
             border = "#333333",
             hover = "#444444",
             selected = "#90ff40",
+            shadow = "#00000080",
         },
     },
     light = {
@@ -30,9 +31,10 @@ local colorschemes = {
         errorbackground = "#d0234e26",
         errorselectedtext = "#ffffffcc",
         window = {
-            border = "#cccccc",
-            hover = "#aaaaaa",
+            border = "#aaaaaa",
+            hover = "#cccccc",
             selected = "#5fc41a",
+            shadow = "#00000040",
         },
     },
 }
@@ -42,6 +44,9 @@ local colorschemes = {
 ---@field bordercolornormal? radium.color
 ---@field bordercolorhover? radium.color
 ---@field bordercolorselected? radium.color
+---@field cornerradius? radium.theme.sides
+---@field opacity? number From 0 to 1, defaults to 1
+---@field shadow? radium.theme.shadow|false
 
 ---@class radium.themes.default.options
 ---@field colorscheme? "dark"|"light" Defaults to "dark"
@@ -52,10 +57,10 @@ local colorschemes = {
 ---@field modulesheight? integer The height of each group, module and tag. Defaults to 22
 ---@field modulesgap? integer The space between modules. Defaults to 4
 ---@field modulespaddingx? integer The space at the left and right inside each module. Defaults to 8
----@field moduleschildrengap? integer The space between the items inside a module, like tags and tray icons. Defaults to 2 between tags and 4 between tray icons
+---@field moduleschildrengap? integer The space between the items inside a module, like tags and tray icons. Defaults to 2
 ---@field cornerradius? radium.theme.sides
 ---@field borderwidth? radium.theme.sides
----@field window? radium.themes.default.window The windows' borders. What isn't set comes from the colorscheme
+---@field window? radium.themes.default.window The windows' borders, corners, opacity, shadow and outline
 
 ---```lua
 ---radium.theme = require("radium.themes.default")({ colorscheme = "light", font = "Inter" })
@@ -142,7 +147,7 @@ return function(options)
             }),
             style("bar modules module.systray", {
                 padding = { 0, 2 },
-                gap = childgap,
+                gap = 0,
 
                 bordercolor = boxwithborder.bordercolor,
                 borderwidth = boxwithborder.borderwidth,
@@ -153,9 +158,18 @@ return function(options)
             style("window", {
                 bordercolor = window.bordercolornormal or c.window.border,
                 borderwidth = window.borderwidth or 2,
+                cornerradius = window.cornerradius or 10,
+                opacity = window.opacity,
+                shadow = window.shadow == nil and { y = 4, blur = 10, color = c.window.shadow } or window.shadow,
+                outlinewidth = 1,
+                outlinecolor = "#0000007b",
 
-                selected = { bordercolor = window.bordercolorselected or c.window.selected },
-                hover = { bordercolor = window.bordercolorhover or c.window.hover },
+                selected = {
+                    bordercolor = window.bordercolorselected or c.window.selected,
+                },
+                hover = {
+                    bordercolor = window.bordercolorhover or c.window.hover,
+                },
             }),
         },
     }

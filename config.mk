@@ -24,8 +24,8 @@ FREETYPEINC = /usr/include/freetype2
 # Lua, the pkg-config name of the version to use
 LUA = lua5.4
 
-PKG_CONFIG_CFLAGS = $(shell pkg-config --cflags pangocairo pangoft2 xkbcommon $(LUA))
-PKG_CONFIG_LIBS   = $(shell pkg-config --libs pangocairo pangoft2 xkbcommon $(LUA))
+PKG_CONFIG_CFLAGS = $(shell pkg-config --cflags pangocairo pangoft2 xkbcommon xcomposite xdamage gl pixman-1 $(LUA))
+PKG_CONFIG_LIBS   = $(shell pkg-config --libs pangocairo pangoft2 xkbcommon xcomposite xdamage gl pixman-1 $(LUA))
 
 # includes and libs
 INCS = -I${X11INC} -I${FREETYPEINC} ${PKG_CONFIG_CFLAGS}
@@ -33,9 +33,9 @@ LIBS = -L${X11LIB} -lX11 -lXext -lXtst ${XINERAMALIBS} ${FREETYPELIBS} -lXrender
 
 # flags
 CPPFLAGS = -D_DEFAULT_SOURCE -D_BSD_SOURCE -D_XOPEN_SOURCE=700L -DVERSION=\"${VERSION}\" -DLUALIBDIR=\"${DATAPREFIX}/lua\" -DDEFAULTCONFIG=\"${DATAPREFIX}/init.lua\" ${XINERAMAFLAGS}
-#CFLAGS   = -g -std=c99 -pedantic -Wall -O0 ${INCS} ${CPPFLAGS}
-CFLAGS   = -std=c99 -pedantic -Wall -Wno-deprecated-declarations -Os ${INCS} ${CPPFLAGS}
-LDFLAGS  = ${LIBS}
+#CFLAGS   = -g -std=c99 -pedantic -Wall -O0 -pthread ${INCS} ${CPPFLAGS}
+CFLAGS   = -std=c99 -pedantic -Wall -Wno-deprecated-declarations -Os -pthread ${INCS} ${CPPFLAGS}
+LDFLAGS  = ${LIBS} -pthread
 
 # compiler and linker
 CC = gcc

@@ -20,11 +20,12 @@ radium.theme = require("radium.themes.default")({
 		bordercolornormal = "#333333",
 		bordercolorhover = "#444444",
 		bordercolorselected = "#90ff40",
+		cornerradius = 6,
+		shadow = { x = 0, y = 0, blur = 8, spread = 2, color = "#0000007b" },
 	},
 })
 
 radium.on_startup(function()
-	-- utils.sh("picom")
 	-- utils.sh("flameshot")
 end)
 
