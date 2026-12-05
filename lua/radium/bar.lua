@@ -97,6 +97,10 @@ function modules.wintitle(args) end
 ---@class radium.bar.customconfig
 ---@field updateinterval? number Seconds between the module's updates
 ---@field onclick? fun() Runs when the module is left-clicked
+---@field onclickmiddle? fun() Runs when the module is middle-clicked
+---@field onclickright? fun() Runs when the module is right-clicked
+---@field onscrollup? fun() Runs when the mouse wheel scrolls up over the module
+---@field onscrolldown? fun() Runs when the mouse wheel scrolls down over the module
 ---@field id? string Names the module for the theme, like `"bar modules module.custom#clock"`
 ---@field style? radium.theme.properties Styles the module, over the theme
 
@@ -111,6 +115,7 @@ function modules.wintitle(args) end
 ---radium.bar.modules.custom({ function() return os.date("%H:%M:%S") end, config = {
 ---    updateinterval = 1,
 ---    onclick = function() print("clicked") end,
+---    onscrollup = function() print("scrolled up") end,
 ---} })
 ---```
 ---@param args radium.bar.customargs

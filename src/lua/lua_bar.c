@@ -18,9 +18,20 @@
 
 #define MODULE "radium.bar.module"
 
+static const struct {
+	const char *name;
+	unsigned int button;
+} customhandlers[] = {
+	{ "onclick", Button1 },
+	{ "onclickmiddle", Button2 },
+	{ "onclickright", Button3 },
+	{ "onscrollup", Button4 },
+	{ "onscrolldown", Button5 },
+};
+
 typedef struct {
 	int content;
-	int onclick;
+	int handlers[LENGTH(customhandlers)];
 } CustomConfig;
 
 static int
@@ -156,8 +167,13 @@ custom_update(Module *mod)
 static void
 custom_click(Module *mod, Monitor *m, int child, unsigned int button, unsigned int state)
 {
-	if (button == Button1)
-		rlua_callref(((CustomConfig *)mod->config)->onclick);
+	CustomConfig *cfg = mod->config;
+
+	for (int i = 0; i < LENGTH(customhandlers); i++)
+		if (customhandlers[i].button == button && cfg->handlers[i] != LUA_NOREF) {
+			rlua_callref(cfg->handlers[i]);
+			return;
+		}
 }
 
 static void
@@ -166,7 +182,8 @@ custom_free(Module *mod)
 	CustomConfig *cfg = mod->config;
 
 	rlua_unref(cfg->content);
-	rlua_unref(cfg->onclick);
+	for (int i = 0; i < LENGTH(customhandlers); i++)
+		rlua_unref(cfg->handlers[i]);
 }
 
 static int
@@ -177,7 +194,7 @@ modules_custom(lua_State *L)
 	Module *mod;
 	const char *id;
 	char *text = NULL;
-	int contenttype;
+	int contenttype, i, clicks = 0;
 
 	luaL_checktype(L, 1, LUA_TTABLE);
 	lua_settop(L, 1);
@@ -187,24 +204,32 @@ modules_custom(lua_State *L)
 	luaL_argcheck(L, lua_isnil(L, 3) || lua_istable(L, 3), 1, "config must be a table");
 	if (lua_istable(L, 3)) {
 		lua_getfield(L, 3, "updateinterval");
-		lua_getfield(L, 3, "onclick");
+		for (i = 0; i < LENGTH(customhandlers); i++)
+			lua_getfield(L, 3, customhandlers[i].name);
 	} else
-		lua_settop(L, 5);
+		lua_settop(L, 4 + LENGTH(customhandlers));
 	luaL_argcheck(L, lua_isnil(L, 4) || lua_type(L, 4) == LUA_TNUMBER, 1, "config.updateinterval must be a number");
-	luaL_argcheck(L, lua_isnil(L, 5) || lua_isfunction(L, 5), 1, "config.onclick must be a function");
+	for (i = 0; i < LENGTH(customhandlers); i++) {
+		if (!lua_isnil(L, 5 + i) && !lua_isfunction(L, 5 + i))
+			luaL_argerror(L, 1, lua_pushfstring(L, "config.%s must be a function", customhandlers[i].name));
+		clicks |= lua_isfunction(L, 5 + i);
+	}
 	id = configid(L, 3);
 	style = configstyle(L, 3);
-	if (contenttype == LUA_TFUNCTION || lua_isfunction(L, 5)) {
+	if (contenttype == LUA_TFUNCTION || clicks) {
 		cfg = ecalloc(1, sizeof(*cfg));
-		cfg->content = cfg->onclick = LUA_NOREF;
+		cfg->content = LUA_NOREF;
+		for (i = 0; i < LENGTH(customhandlers); i++) {
+			cfg->handlers[i] = LUA_NOREF;
+			if (lua_isfunction(L, 5 + i)) {
+				lua_pushvalue(L, 5 + i);
+				cfg->handlers[i] = luaL_ref(L, LUA_REGISTRYINDEX);
+			}
+		}
 		if (contenttype == LUA_TFUNCTION) {
 			lua_pushvalue(L, 2);
 			cfg->content = luaL_ref(L, LUA_REGISTRYINDEX);
 			text = rlua_calltext(cfg->content);
-		}
-		if (lua_isfunction(L, 5)) {
-			lua_pushvalue(L, 5);
-			cfg->onclick = luaL_ref(L, LUA_REGISTRYINDEX);
 		}
 	}
 	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
@@ -218,7 +243,7 @@ modules_custom(lua_State *L)
 		mod->freefunc = custom_free;
 		if (cfg->content != LUA_NOREF)
 			mod->updatefunc = custom_update;
-		if (cfg->onclick != LUA_NOREF)
+		if (clicks)
 			mod->clickfunc = custom_click;
 	}
 	return 1;
