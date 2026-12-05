@@ -317,8 +317,8 @@ theme_style(lua_State *L)
 	parse(L, 2, &r->props, &r->props.base, "", at);
 	if (r->selector.element == ElementWindow)
 		checkwindow(&r->props, at);
-	else if ((r->props.base.set | r->props.hover.set | r->props.selected.set | r->props.subdued.set) & COMPOSITED)
-		ui_errors_add(at, "Only windows can have **opacity**, **shadow**, **outlinecolor** and **outlinewidth**");
+	else if ((r->props.base.set | r->props.hover.set | r->props.selected.set | r->props.subdued.set) & (SetOpacity | SetShadow))
+		ui_errors_add(at, "Only windows can have **opacity** and **shadow**");
 	luaL_setmetatable(L, STYLE);
 	return 1;
 }

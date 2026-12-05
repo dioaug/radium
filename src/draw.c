@@ -61,16 +61,23 @@ drw_free(Drw *drw)
 	free(drw);
 }
 
+static Clay_CornerRadius
+fitradius(Clay_BoundingBox b, Clay_CornerRadius r)
+{
+	float max = MIN(b.width, b.height) / 2;
+
+	r.topLeft = MAX(0, MIN(r.topLeft, max));
+	r.topRight = MAX(0, MIN(r.topRight, max));
+	r.bottomLeft = MAX(0, MIN(r.bottomLeft, max));
+	r.bottomRight = MAX(0, MIN(r.bottomRight, max));
+	return r;
+}
+
 static void
 roundrectpath(cairo_t *ctx, Clay_BoundingBox b, Clay_CornerRadius r)
 {
 	/* shrink radii that don't fit so opposite corners never overlap */
-	float max = MIN(b.width, b.height) / 2;
-
-	r.topLeft = MIN(r.topLeft, max);
-	r.topRight = MIN(r.topRight, max);
-	r.bottomLeft = MIN(r.bottomLeft, max);
-	r.bottomRight = MIN(r.bottomRight, max);
+	r = fitradius(b, r);
 
 	/* a zero radius arc is just a line to the corner */
 	cairo_new_sub_path(ctx);
@@ -81,10 +88,41 @@ roundrectpath(cairo_t *ctx, Clay_BoundingBox b, Clay_CornerRadius r)
 	cairo_close_path(ctx);
 }
 
+static float
+spreadradius(float r, float spread)
+{
+	if (r < spread)
+		return r + spread * (1 + powf(r / spread - 1, 3));
+	return r + spread;
+}
+
+static Clay_Color
+over(Clay_Color top, Clay_Color bottom)
+{
+	float a = top.a + bottom.a * (1 - top.a);
+
+	if (a <= 0)
+		return (Clay_Color){0};
+	return (Clay_Color){
+		(top.r * top.a + bottom.r * bottom.a * (1 - top.a)) / a,
+		(top.g * top.a + bottom.g * bottom.a * (1 - top.a)) / a,
+		(top.b * top.a + bottom.b * bottom.a * (1 - top.a)) / a,
+		a,
+	};
+}
+
+static void
+fillpath(cairo_t *ctx, Clay_BoundingBox b, Clay_CornerRadius r, Clay_Color c)
+{
+	roundrectpath(ctx, b, r);
+	cairo_set_source_rgba(ctx, c.r, c.g, c.b, c.a);
+	cairo_fill(ctx);
+}
+
 /* fills the box with bg_color, then draws a border of widths bw in
- * bd_color inside it, following the rounded corners */
+ * bd_color inside it and an outline around it, following the rounded corners */
 void
-drw_roundrect(Drw *drw, Clay_BoundingBox box, Clay_CornerRadius r, Clay_BorderWidth bw, Clay_Color bg_color, Clay_Color bd_color)
+drw_roundrect(Drw *drw, Clay_BoundingBox box, Clay_CornerRadius r, Clay_BorderWidth bw, Clay_Color bg_color, Clay_Color bd_color, Outline outline)
 {
 	Clay_BoundingBox inner = {
 		.x = box.x + bw.left,
@@ -100,11 +138,39 @@ drw_roundrect(Drw *drw, Clay_BoundingBox box, Clay_CornerRadius r, Clay_BorderWi
 		.bottomLeft = MAX(0, r.bottomLeft - MAX(bw.bottom, bw.left)),
 		.bottomRight = MAX(0, r.bottomRight - MAX(bw.bottom, bw.right)),
 	};
+	bool border = bd_color.a > 0 && (bw.left || bw.right || bw.top || bw.bottom);
+	float w = outline.color.a > 0 ? MAX(outline.width, 0) : 0;
+	Clay_BoundingBox outer = { box.x - w, box.y - w, box.width + 2 * w, box.height + 2 * w };
+	Clay_CornerRadius orad;
 
 	if (box.width <= 0 || box.height <= 0)
 		return;
 
 	cairo_new_path(drw->ctx);
+
+	if (w > 0 || (border && bg_color.a > 0)) {
+		r = fitradius(box, r);
+		orad = (Clay_CornerRadius){
+			spreadradius(r.topLeft, w), spreadradius(r.topRight, w),
+			spreadradius(r.bottomLeft, w), spreadradius(r.bottomRight, w),
+		};
+		cairo_save(drw->ctx);
+		cairo_rectangle(drw->ctx, floorf(outer.x), floorf(outer.y),
+			ceilf(outer.x + outer.width) - floorf(outer.x), ceilf(outer.y + outer.height) - floorf(outer.y));
+		cairo_clip(drw->ctx);
+		cairo_push_group(drw->ctx);
+		cairo_set_operator(drw->ctx, CAIRO_OPERATOR_SOURCE);
+		if (w > 0)
+			fillpath(drw->ctx, outer, fitradius(outer, orad), outline.color);
+		fillpath(drw->ctx, box, r, border ? over(bd_color, bg_color) : bg_color);
+		if (border && inner.width > 0 && inner.height > 0)
+			fillpath(drw->ctx, inner, ir, bg_color);
+		cairo_pop_group_to_source(drw->ctx);
+		cairo_paint(drw->ctx);
+		cairo_restore(drw->ctx);
+		return;
+	}
+
 	roundrectpath(drw->ctx, box, r);
 
 	if (bg_color.a > 0) {
@@ -112,7 +178,7 @@ drw_roundrect(Drw *drw, Clay_BoundingBox box, Clay_CornerRadius r, Clay_BorderWi
 		cairo_fill_preserve(drw->ctx);
 	}
 
-	if (bd_color.a > 0 && (bw.left || bw.right || bw.top || bw.bottom)) {
+	if (border) {
 		/* the outer outline is still the current path; adding the inner
 		 * one and filling even-odd paints only the ring between them */
 		if (inner.width > 0 && inner.height > 0)
@@ -331,6 +397,40 @@ typedef struct {
 static ClayFit clayfits[64];
 static int nclayfits;
 
+typedef struct {
+	Clay_Color background;
+	Clay_BorderElementConfig border;
+	Clay_CornerRadius radius;
+	Outline outline;
+} ClayDecor;
+
+static ClayDecor claydecors[128];
+static int nclaydecors;
+
+static ClayDecor *
+claydecor(void *p)
+{
+	if ((uintptr_t)p - (uintptr_t)claydecors >= sizeof(claydecors))
+		return NULL;
+	return p;
+}
+
+static void
+claydrawdecor(Drw *drw, Clay_BoundingBox box, const ClayDecor *d)
+{
+	double x1, y1, x2, y2, w = ceilf(d->outline.width);
+
+	cairo_save(drw->ctx);
+	if (w > 0) {
+		cairo_clip_extents(drw->ctx, &x1, &y1, &x2, &y2);
+		cairo_reset_clip(drw->ctx);
+		cairo_rectangle(drw->ctx, x1 - w, y1 - w, x2 - x1 + 2 * w, y2 - y1 + 2 * w);
+		cairo_clip(drw->ctx);
+	}
+	drw_roundrect(drw, box, d->radius, d->border.width, d->background, d->border.color, d->outline);
+	cairo_restore(drw->ctx);
+}
+
 static int
 claytextwidth(const Clay_RenderCommand *cmd, int x)
 {
@@ -363,12 +463,18 @@ clay_layout_render(Drw *drw, Clay_RenderCommandArray cmds)
 		/* Clay sends a box's fill and border as separate commands, the
 		 * border after the box's children so it's drawn on top of them */
 		case CLAY_RENDER_COMMAND_TYPE_RECTANGLE:
-			drw_roundrect(drw, px, cmd->renderData.rectangle.cornerRadius, noborder,
-				cmd->renderData.rectangle.backgroundColor, transparent);
+			if (!claydecor(cmd->userData))
+				drw_roundrect(drw, px, cmd->renderData.rectangle.cornerRadius, noborder,
+					cmd->renderData.rectangle.backgroundColor, transparent, (Outline){0});
 			break;
 		case CLAY_RENDER_COMMAND_TYPE_BORDER:
-			drw_roundrect(drw, px, cmd->renderData.border.cornerRadius, cmd->renderData.border.width,
-				transparent, cmd->renderData.border.color);
+			if (!claydecor(cmd->userData))
+				drw_roundrect(drw, px, cmd->renderData.border.cornerRadius, cmd->renderData.border.width,
+					transparent, cmd->renderData.border.color, (Outline){0});
+			break;
+		case CLAY_RENDER_COMMAND_TYPE_CUSTOM:
+			if (claydecor(cmd->renderData.custom.customData))
+				claydrawdecor(drw, px, cmd->renderData.custom.customData);
 			break;
 		case CLAY_RENDER_COMMAND_TYPE_TEXT: {
 			Clay_TextRenderData *t = &cmd->renderData.text;
@@ -464,6 +570,10 @@ claymerge(StateStyle *st, const StateStyle *s)
 		st->textColor = s->textColor;
 	if (s->set & SetPadding)
 		st->padding = s->padding;
+	if (s->set & SetOutlineColor)
+		st->outline.color = s->outline.color;
+	if (s->set & SetOutlineWidth)
+		st->outline.width = s->outline.width;
 	st->set |= s->set;
 }
 
@@ -564,6 +674,7 @@ clay_layout_begin(ClayPointer *p, Clay_Dimensions size)
 	claynnext = 0;
 	claynnextclick = 0;
 	nclayfits = 0;
+	nclaydecors = 0;
 	nfonts = 0;
 	Clay_SetLayoutDimensions(size);
 	Clay_BeginLayout();
@@ -655,6 +766,13 @@ clay_style(const Style *s, int states)
 			.style = s->fontstyle ? s->fontstyle : f.style,
 		};
 	clay_apply_state(&st, &d, NULL);
+	if (!(st.set & SetOutlineColor))
+		st.outline.color = (Clay_Color){ 0, 0, 0, 1 };
+	if (((st.outline.width > 0 && st.outline.color.a > 0) || (d.border.color.a > 0 && (d.border.width.left
+		|| d.border.width.right || d.border.width.top || d.border.width.bottom))) && nclaydecors < LENGTH(claydecors)) {
+		claydecors[nclaydecors] = (ClayDecor){ d.backgroundColor, d.border, d.cornerRadius, st.outline };
+		d.custom.customData = d.userData = &claydecors[nclaydecors++];
+	}
 	return d;
 }
 

@@ -72,8 +72,8 @@ local theme = {}
 ---@field padding? radium.theme.sides Top, right, bottom, left
 ---@field opacity? number Only for windows, from 0 to 1
 ---@field shadow? radium.theme.shadow|false Only for windows, false removes it
----@field outlinecolor? radium.color Only for windows, black if this isn't specified
----@field outlinewidth? number Only for windows. A line around the border that takes no space. 0 if this isn't specified
+---@field outlinecolor? radium.color Black if this isn't specified
+---@field outlinewidth? number A line around the border that takes no space. 0 if this isn't specified
 
 ---@class radium.theme.properties: radium.theme.state
 ---@field font? string A font family, like `"Inter"`, inherited by children elements
