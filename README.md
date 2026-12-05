@@ -12,7 +12,6 @@ necessary as root):
 
     make clean install
 
-
 Running radium
 -----------
 Add the following line to your .xinitrc to start radium using startx:
@@ -22,8 +21,9 @@ Add the following line to your .xinitrc to start radium using startx:
 Configuration
 -------------
 radium runs ~/.config/radium/init.lua when it starts, or
-$XDG_CONFIG_HOME/radium/init.lua when XDG_CONFIG_HOME is set.
+$XDG_CONFIG_HOME/radium/init.lua when XDG_CONFIG_HOME is set. When that
+file doesn't exist, it runs the default configuration installed in
+/usr/local/share/radium/init.lua. To customize it, copy it first:
 
-Testing
--------
-    Xephyr :1 -screen 1280x720 -ac -br -noreset & DISPLAY=:1 ./build/radium -c ./init.lua
+    mkdir -p ~/.config/radium
+    cp /usr/local/share/radium/init.lua ~/.config/radium/
