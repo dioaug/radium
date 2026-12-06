@@ -81,8 +81,8 @@ local theme = {}
 ---@field fontweight? "thin"|"extralight"|"light"|"regular"|"medium"|"semibold"|"bold"|"extrabold"|"black"
 ---@field fontstyle? "normal"|"oblique"|"italic"
 ---@field textverticalalign? "baseline"|"top"|"middle"|"bottom" How the parts of a rich text with different sizes line up, inherited by children elements. `"baseline"` if this isn't specified
----@field alignitems? "top"|"middle"|"bottom" Where the children elements go vertically
----@field justifycontent? "left"|"center"|"right" Where the children elements go horizontally, when the element is wider than them
+---@field alignitems? "top"|"middle"|"bottom" Where the children elements go vertically. `"top"` if this isn't specified, `"middle"` for the bar, groups and modules
+---@field justifycontent? "left"|"center"|"right" Where the children elements go horizontally, when the element is wider than them. `"left"` if this isn't specified
 ---@field gap? integer The space between children elements, like the tags in "bar modules module.tags"
 ---@field width? integer A fixed width in pixels.
 ---@field minwidth? integer

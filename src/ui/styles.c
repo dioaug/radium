@@ -6,7 +6,7 @@
 #include "../util.h"
 #include "../../lib/dynarray/dynarray.h"
 
-#define CENTERED { .layout = { .childAlignment = { CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER } } }
+#define MIDDLE { .layout = { .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }
 #define FIXED(n) { .size = { .minMax = { n, n } }, .type = CLAY__SIZING_TYPE_FIXED }
 
 static const struct {
@@ -15,17 +15,16 @@ static const struct {
 	const char *item;
 	Style style;
 } defaults[] = {
-	{ ElementBar, NULL, NULL, { .layout = { .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } } },
-	{ ElementGroup, NULL, NULL, { .layout = { .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } } },
-	{ ElementModule, "tags", NULL, CENTERED },
-	{ ElementItem, "tags", "tag", CENTERED },
-	{ ElementModule, "custom", NULL, CENTERED },
-	{ ElementModule, "time", NULL, CENTERED },
-	{ ElementModule, "wintitle", NULL, CENTERED },
-	{ ElementModule, "errors", NULL, CENTERED },
-	{ ElementModule, "systray", NULL, CENTERED },
-	{ ElementItem, "systray", "icon", CENTERED },
-	{ ElementWidget, NULL, NULL, { .layout = { .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } } },
+	{ ElementBar, NULL, NULL, MIDDLE },
+	{ ElementGroup, NULL, NULL, MIDDLE },
+	{ ElementModule, "tags", NULL, MIDDLE },
+	{ ElementItem, "tags", "tag", MIDDLE },
+	{ ElementModule, "custom", NULL, MIDDLE },
+	{ ElementModule, "time", NULL, MIDDLE },
+	{ ElementModule, "wintitle", NULL, MIDDLE },
+	{ ElementModule, "errors", NULL, MIDDLE },
+	{ ElementModule, "systray", NULL, MIDDLE },
+	{ ElementItem, "systray", "icon" },
 };
 
 static const char *sides[] = { "left", "center", "right" };
