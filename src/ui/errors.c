@@ -8,14 +8,17 @@
 #include <X11/Xutil.h>
 
 #include "bar/bar.h"
+#include "styles.h"
+#include "../compositor/compositor.h"
 #include "../draw.h"
 #include "errors.h"
 #include "../util.h"
 #include "../../lib/clay/clay.h"
 #include "../config.h"
 
-static const int ui_errors_winw = 550;
-static const int ui_errors_maxh = 350;
+static const int ui_errors_winw = 340;
+static const int ui_errors_maxh = 400;
+static const int ui_errors_gap = 10;
 
 static const unsigned long ui_errors_bgpixel = 0xff1a1a1a;
 static const unsigned long ui_errors_borderpixel = 0xffff4070;
@@ -208,10 +211,28 @@ ui_errors_render(Clay_RenderCommandArray cmds)
 }
 
 static void
+ui_errors_decorate(void)
+{
+	Style s = ui_styles_get((StyleSelector){ .element = ElementWindow }, NULL);
+	CompositorStyle cs = { .opacity = 1 };
+
+	if (s.base.set & SetCornerRadius)
+		cs.radius = s.base.cornerRadius;
+	if (s.base.set & SetShadow)
+		cs.shadow = s.base.shadow;
+	if (s.base.set & SetOutlineWidth && s.base.outline.width > 0) {
+		cs.outline.width = s.base.outline.width;
+		cs.outline.color = s.base.set & SetOutlineColor ? s.base.outline.color : (Clay_Color){ 0, 0, 0, 1 };
+	}
+	compositor_setstyle(ui_errors_win, &cs);
+}
+
+static void
 ui_errors_draw(void)
 {
 	Clay_RenderCommandArray cmds;
 
+	ui_errors_decorate();
 	cmds = ui_errors_layout();
 	for (int i = 0; i < 4 && ui_errors_measure(); i++)
 		cmds = ui_errors_layout();
@@ -266,6 +287,7 @@ void
 ui_errors_cleanup(void)
 {
 	drw_detach(drw, ui_errors_win);
+	compositor_unsetstyle(ui_errors_win);
 	XDestroyWindow(dpy, ui_errors_win);
 	ui_errors_free();
 }
@@ -384,7 +406,7 @@ ui_errors_toggle(Monitor *m)
 	if (ui_errors_isvisible)
 		XUnmapWindow(dpy, ui_errors_win);
 	else {
-		XMoveWindow(dpy, ui_errors_win, m->mx + (m->mw - ui_errors_winw) / 2, m->my + (m->mh - ui_errors_maxh) / 2);
+		XMoveWindow(dpy, ui_errors_win, m->wx + m->ww - ui_errors_winw - ui_errors_gap, m->wy + ui_errors_gap);
 		ui_errors_draw();
 		XMapRaised(dpy, ui_errors_win);
 	}

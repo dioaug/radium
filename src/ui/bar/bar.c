@@ -188,9 +188,9 @@ ui_bar_setmodules(Module *modules[ModuleGroupLast])
 	Module errors = ui_bar_modules_errors();
 	Module *right = dynarray_create(Module);
 
-	dynarray_push(right, errors);
 	for (int i = 0; i < dynarray_length(modules[ModuleGroupRight]); i++)
 		dynarray_push(right, modules[ModuleGroupRight][i]);
+	dynarray_push(right, errors);
 	dynarray_destroy(modules[ModuleGroupRight]);
 	modules[ModuleGroupRight] = right;
 	for (int g = 0; g < ModuleGroupLast; g++)
