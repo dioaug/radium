@@ -101,6 +101,7 @@ function modules.wintitle(args) end
 ---@field onclickright? fun() Runs when the module is right-clicked
 ---@field onscrollup? fun() Runs when the mouse wheel scrolls up over the module
 ---@field onscrolldown? fun() Runs when the mouse wheel scrolls down over the module
+---@field refreshonevent? boolean Reruns the content function after a click or scroll function runs (default true)
 ---@field id? string Names the module for the theme, like `"bar modules module.custom#clock"`
 ---@field style? radium.theme.properties Styles the module, over the theme
 
@@ -111,7 +112,7 @@ function modules.wintitle(args) end
 ---Shows a text or widgets, and can run a function when it's clicked or scrolled. The module is
 ---hidden while the text is empty, or when the function returns something that isn't a string or a
 ---widget. After a click or scroll function runs, the content function runs again, so the content
----updates right away.
+---updates right away, unless `refreshonevent` is false.
 ---
 ---```lua
 ---radium.bar.modules.custom({ function() return os.date("%H:%M:%S") end, config = {

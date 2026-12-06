@@ -36,6 +36,7 @@ typedef struct {
 	int handlers[LENGTH(customhandlers)];
 	char *at;
 	bool reported;
+	bool norefresh;
 } CustomConfig;
 
 static int
@@ -211,7 +212,7 @@ custom_click(Module *mod, Monitor *m, int child, unsigned int button, unsigned i
 	for (int i = 0; i < LENGTH(customhandlers); i++)
 		if (customhandlers[i].button == button && cfg->handlers[i] != LUA_NOREF) {
 			rlua_callref(cfg->handlers[i]);
-			return true;
+			return !cfg->norefresh;
 		}
 	return false;
 }
@@ -242,7 +243,7 @@ modules_custom(lua_State *L)
 	Module *mod;
 	const char *id, *at;
 	Widget *root = NULL;
-	int contenttype, i, clicks = 0;
+	int contenttype, i, clicks = 0, refresh = 1;
 
 	luaL_checktype(L, 1, LUA_TTABLE);
 	lua_settop(L, 1);
@@ -263,6 +264,12 @@ modules_custom(lua_State *L)
 			luaL_argerror(L, 1, lua_pushfstring(L, "config.%s must be a function", customhandlers[i].name));
 		clicks |= lua_isfunction(L, 5 + i);
 	}
+	if (lua_istable(L, 3)) {
+		lua_getfield(L, 3, "refreshonevent");
+		luaL_argcheck(L, lua_isnil(L, -1) || lua_isboolean(L, -1), 1, "config.refreshonevent must be a boolean");
+		refresh = lua_isnil(L, -1) || lua_toboolean(L, -1);
+		lua_pop(L, 1);
+	}
 	id = configid(L, 3);
 	style = configstyle(L, 3);
 	at = rlua_where(L);
@@ -271,6 +278,7 @@ modules_custom(lua_State *L)
 	if (contenttype == LUA_TFUNCTION || clicks) {
 		cfg = ecalloc(1, sizeof(*cfg));
 		cfg->content = LUA_NOREF;
+		cfg->norefresh = !refresh;
 		for (i = 0; i < LENGTH(customhandlers); i++) {
 			cfg->handlers[i] = LUA_NOREF;
 			if (lua_isfunction(L, 5 + i)) {
