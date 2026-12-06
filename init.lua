@@ -84,9 +84,29 @@ radium.layouts = {
 	},
 }
 
+radium.scratchpads = {
+	{
+		id = "terminal",
+		{ Terminal },
+		config = {
+			locked = true,
+			fullscreen = true,
+			maxwidth = 1050,
+			maxheight = 750,
+			overlay = {
+				enabled = true,
+				closeonclick = true,
+				color = "#000000c2",
+			},
+		},
+	},
+}
+
 radium.keybinds = {
 	{ { "mod" },             "d",      function() utils.sh("rofi -show run") end, desc = "optional description" },
 	{ { "mod" },             "return", function() utils.sh(Terminal) end },
+
+	{ { "mod" },             "escape", function() radium.scratchpads.toggle("terminal") end },
 
 	{ { "mod" },             "t",      function() radium.layouts.set("spiral") end },
 	{ { "mod" },             "w",      function() radium.layouts.set("columns") end },

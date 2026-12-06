@@ -6,6 +6,7 @@
 
 #include "config.h"
 #include "layouts.h"
+#include "scratchpads.h"
 #include "../lib/dynarray/dynarray.h"
 
 const Layout *defaultlayout = &layouts[0];
@@ -55,11 +56,11 @@ edges(Monitor *m, int axis, int **pos)
 	for (c = m->clients; c; c = c->next)
 		n += 2 * c->laidout;
 	*pos = ecalloc(n, sizeof(int));
-	(*pos)[1] = axis ? m->wh : m->ww;
+	(*pos)[1] = axis ? m->lh : m->lw;
 	for (i = 2, c = m->clients; c; c = c->next)
 		if (c->laidout) {
-			(*pos)[i++] = axis ? c->ty - m->wy : c->tx - m->wx;
-			(*pos)[i++] = axis ? c->ty + c->th - m->wy : c->tx + c->tw - m->wx;
+			(*pos)[i++] = axis ? c->ty - m->ly : c->tx - m->lx;
+			(*pos)[i++] = axis ? c->ty + c->th - m->ly : c->tx + c->tw - m->lx;
 		}
 	qsort(*pos, n, sizeof(int), cmpint);
 	for (i = j = 1; i < n; i++)
@@ -72,7 +73,7 @@ static void
 warp(Monitor *m, int axis, const int *pos, int *out, int n)
 {
 	const Dividers *d = tagdividers(m);
-	int i, k, size = axis ? m->wh : m->ww, min = 2 * (gappx + borderwidth) + 32;
+	int i, k, size = axis ? m->lh : m->lw, min = 2 * (gappx + borderwidth) + 32;
 
 	for (i = 0; i < n; i++) {
 		out[i] = pos[i];
@@ -100,10 +101,10 @@ placegapped(Client *c, int x, int y, int w, int h)
 {
 	Monitor *m = c->mon;
 	int bw = borderwidth, gap = gappx;
-	int l = x == m->wx ? gap : gap / 2;
-	int t = y == m->wy ? gap : gap / 2;
-	int r = x + w == m->wx + m->ww ? gap : gap / 2;
-	int b = y + h == m->wy + m->wh ? gap : gap / 2;
+	int l = x == m->lx ? gap : gap / 2;
+	int t = y == m->ly ? gap : gap / 2;
+	int r = x + w == m->lx + m->lw ? gap : gap / 2;
+	int b = y + h == m->ly + m->lh ? gap : gap / 2;
 
 	resize(c, x + l, y + t, w - 2 * bw - l - r, h - 2 * bw - t - b, bw, 0);
 }
@@ -131,8 +132,8 @@ carouselpeek(Monitor *m, int i, Client *c)
 	int x1 = 0, x2 = 0;
 
 	if (c) {
-		x1 = MAX(c->x, m->wx);
-		x2 = MIN(c->x + WIDTH(c), m->wx + m->ww);
+		x1 = MAX(c->x, m->lx);
+		x2 = MIN(c->x + WIDTH(c), m->lx + m->lw);
 	}
 	if (x2 <= x1) {
 		if (m->peek[i])
@@ -246,11 +247,11 @@ placetiled(Monitor *m)
 	for (c = m->clients; c; c = c->next) {
 		if (!c->laidout)
 			continue;
-		x = warped(pos[0], out[0], n[0], c->tx - m->wx);
-		y = warped(pos[1], out[1], n[1], c->ty - m->wy);
-		w = warped(pos[0], out[0], n[0], c->tx + c->tw - m->wx) - x;
-		h = warped(pos[1], out[1], n[1], c->ty + c->th - m->wy) - y;
-		placegapped(c, m->wx + x, m->wy + y, w, h);
+		x = warped(pos[0], out[0], n[0], c->tx - m->lx);
+		y = warped(pos[1], out[1], n[1], c->ty - m->ly);
+		w = warped(pos[0], out[0], n[0], c->tx + c->tw - m->lx) - x;
+		h = warped(pos[1], out[1], n[1], c->ty + c->th - m->ly) - y;
+		placegapped(c, m->lx + x, m->ly + y, w, h);
 	}
 	for (k = 0; k < 2; k++) {
 		free(pos[k]);
@@ -282,7 +283,7 @@ resizetowards(Client *c, int dir, int px)
 	Monitor *m = c->mon;
 	int axis = dir >= 2, s = dir % 2 ? 1 : -1, e;
 
-	if (c->isfullscreen || dir < 0 || dir > 3)
+	if (c->isfullscreen || dir < 0 || dir > 3 || splocked(m))
 		return;
 	if (c->isfloating || !LAYOUT(m)->arrange) {
 		resize(c, c->x, c->y, c->w + (axis ? 0 : s * px), c->h + (axis ? s * px : 0), c->bw, 1);
@@ -298,7 +299,7 @@ void
 setdivider(Monitor *m, int axis, int e, int to)
 {
 	Dividers *d = tagdividers(m);
-	int size = axis ? m->wh : m->ww, k, n, *pos, *out;
+	int size = axis ? m->lh : m->lw, k, n, *pos, *out;
 
 	n = edges(m, axis, &pos);
 	if (e <= 0 || e >= size || !bsearch(&e, pos, n, sizeof(int), cmpint)) {
@@ -325,7 +326,7 @@ setdivider(Monitor *m, int axis, int e, int to)
 const Layout *
 taglayout(unsigned int i)
 {
-	const Layout *l = i && i <= ntags ? getlayout(tags[i - 1].layout) : NULL;
+	const Layout *l = i > MAXTAGS ? splayout(i - MAXTAGS - 1) : i && i <= ntags ? getlayout(tags[i - 1].layout) : NULL;
 
 	return l ? l : defaultlayout;
 }
@@ -334,8 +335,8 @@ int
 tiledivider(Client *c, int axis, int s)
 {
 	Monitor *m = c->mon;
-	int size = axis ? m->wh : m->ww;
-	int a = axis ? c->ty - m->wy : c->tx - m->wx;
+	int size = axis ? m->lh : m->lw;
+	int a = axis ? c->ty - m->ly : c->tx - m->lx;
 	int b = a + (axis ? c->th : c->tw);
 	int e = s < 0 ? (a > 0 ? a : b) : (b < size ? b : a);
 
@@ -369,11 +370,11 @@ maximized(Monitor *m)
 	Client *c;
 
 	for (c = m->clients; c; c = c->next)
-		if (ISVISIBLE(c))
+		if (ISACTIVE(c))
 			n++;
 	if (n > 0) /* override layout symbol */
 		snprintf(m->ltsymbol, sizeof m->ltsymbol, " %d", n);
-	for (c = m->stack; c && (!ISVISIBLE(c) || c->isfloating); c = c->snext)
+	for (c = m->stack; c && (!ISACTIVE(c) || c->isfloating); c = c->snext)
 	;
 		if (c && !c->isfloating) {
 			XMoveWindow(dpy, c->win, m->wx, m->wy);
@@ -381,7 +382,7 @@ maximized(Monitor *m)
 			c = c->snext;
 		}
 		for (; c; c = c->snext)
-			if (!c->isfloating && ISVISIBLE(c))
+			if (!c->isfloating && ISACTIVE(c))
 				XMoveWindow(dpy, c->win, WIDTH(c) * -2, c->y);
 }
 
@@ -440,7 +441,7 @@ carousel(Monitor *m)
 	int cx = m->wx + (m->ww - cw) / 2, cy = m->wy + (m->wh - ch) / 2, sy = cy + (ch - sh) / 2;
 	int lx = cx - space - sw, lw = sw, rx = cx + cw + space, rw = sw;
 
-	for (sel = m->stack; sel && (!ISVISIBLE(sel) || sel->isfloating); sel = sel->snext);
+	for (sel = m->stack; sel && (!ISACTIVE(sel) || sel->isfloating); sel = sel->snext);
 	if (sel)
 		carouselsides(sel, &l, &r);
 	if (cx - space - gap <= m->wx)

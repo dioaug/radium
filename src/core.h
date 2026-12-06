@@ -1,6 +1,7 @@
 #pragma once
 
 #include <X11/X.h>
+#include <sys/types.h>
 
 #include "util.h"
 #include "draw.h"
@@ -10,12 +11,17 @@
 #define CLEANMASK(mask)         (mask & ~(numlockmask|LockMask) & (ShiftMask|ControlMask|Mod1Mask|Mod2Mask|Mod3Mask|Mod4Mask|Mod5Mask))
 #define INTERSECT(x,y,w,h,m)    (MAX(0, MIN((x)+(w),(m)->wx+(m)->ww) - MAX((x),(m)->wx)) \
 							* MAX(0, MIN((y)+(h),(m)->wy+(m)->wh) - MAX((y),(m)->wy)))
-#define ISVISIBLE(C)            ((C->tags & C->mon->tagset[C->mon->seltags]))
+#define ISVISIBLE(C)            ((C)->sp ? (C)->mon->sp == (C)->sp : ((C)->tags & (C)->mon->tagset[(C)->mon->seltags]) != 0)
+#define ISACTIVE(C)             (ISVISIBLE(C) && (C)->sp == (C)->mon->ctx)
 #define MOUSEMASK               (BUTTONMASK|PointerMotionMask)
 #define WIDTH(X)                ((X)->w + 2 * (X)->bw)
 #define HEIGHT(X)               ((X)->h + 2 * (X)->bw)
 #define MAXTAGS                 31
 #define MAXDIVIDERS             32
+#define MAXSCRATCHPADS          8
+#define MAXSCRATCHPADPROGRAMS   16
+#define SPSLOT(I)               (MAXTAGS + 1 + (I))
+#define NSLOTS                  (MAXTAGS + 1 + MAXSCRATCHPADS)
 #define TAGMASK                 ((1u << ntags) - 1)
 #define LAYOUT(M)               ((M)->mode ? (M)->mode : (M)->lt[(M)->sellt])
 #define OPAQUE                  0xffU
@@ -59,6 +65,7 @@ struct Client {
 	int bw, oldbw;
 	int tx, ty, tw, th, laidout;
 	unsigned int tags;
+	unsigned int sp;
 	int isfixed, isfloating, isurgent, neverfocus, oldstate, isfullscreen, isiconic, squared;
 	Client *next;
 	Client *snext;
@@ -92,6 +99,19 @@ typedef struct {
 } Dividers;
 
 typedef struct Pertag Pertag;
+struct Pertag {
+	unsigned int curtag, prevtag;
+	int nmasters[NSLOTS];
+	float mfacts[NSLOTS];
+	unsigned int sellts[NSLOTS];
+	const Layout *ltidxs[NSLOTS][2];
+	unsigned int modes[NSLOTS];
+	int showbars[NSLOTS];
+	Client *sel[NSLOTS];
+	int createfconly[NSLOTS];
+	Dividers dividers[NSLOTS];
+};
+
 struct Monitor {
 	char ltsymbol[16];
 	float mfact;
@@ -101,8 +121,11 @@ struct Monitor {
 	int barh;
 	int mx, my, mw, mh;   /* screen size */
 	int wx, wy, ww, wh;   /* window area  */
+	int lx, ly, lw, lh;
 	unsigned int seltags;
 	unsigned int sellt;
+	unsigned int sp, ctx, sptag;
+	Window spoverlay;
 	unsigned int tagset[2];
 	int showbar;
 	int createfconly;
@@ -177,6 +200,8 @@ void maprequest(XEvent *e);
 unsigned int modmask(unsigned int mask);
 void motionnotify(XEvent *e);
 Client *nexttiled(Client *c);
+void loadslot(Monitor *m, unsigned int slot);
+void pertagdefaults(Pertag *p, unsigned int i);
 void pop(Client *c);
 void propertynotify(XEvent *e);
 Monitor *recttomon(int x, int y, int w, int h);
@@ -202,6 +227,7 @@ void setrootbackground(void);
 void setviewport(void);
 void seturgent(Client *c, int urg);
 void showhide(Client *c);
+const Layout *clientlayout(Client *c);
 Dividers *tagdividers(Monitor *m);
 
 void unfocus(Client *c, int setfocus);
@@ -232,7 +258,7 @@ void xinitvisual(void);
 
 // USED IN CONFIG
 void spawn(const Arg *arg);
-void spawnfd(const char *const argv[], int fd);
+pid_t spawnfd(const char *const argv[], int fd);
 void togglebar(const Arg *arg);
 void togglefloating(const Arg *arg);
 void togglefullscr(const Arg *arg);

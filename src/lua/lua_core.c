@@ -11,6 +11,7 @@
 #include "lua_keybinds.h"
 #include "lua_layouts.h"
 #include "lua_modes.h"
+#include "lua_scratchpads.h"
 #include "lua_theme.h"
 #include "lua_windows.h"
 
@@ -80,6 +81,8 @@ radium_newindex(lua_State *L)
 		rlua_keybinds_set(L, 3);
 	else if (!strcmp(key, "layouts"))
 		rlua_layouts_set(L, 3);
+	else if (!strcmp(key, "scratchpads"))
+		rlua_scratchpads_set(L, 3);
 	else if (!strcmp(key, "theme"))
 		rlua_theme_set(L, 3);
 	else
@@ -106,13 +109,15 @@ luaopen_radium(lua_State *L)
 	lua_newtable(L);
 	lua_setfield(L, -2, "preferences");
 	lua_createtable(L, 0, 2);
-	lua_createtable(L, 0, 4);
+	lua_createtable(L, 0, 5);
 	luaL_requiref(L, "radium.bar", luaopen_radium_bar, 0);
 	lua_setfield(L, -2, "bar");
 	luaL_requiref(L, "radium.keybinds", luaopen_radium_keybinds, 0);
 	lua_setfield(L, -2, "keybinds");
 	luaL_requiref(L, "radium.layouts", luaopen_radium_layouts, 0);
 	lua_setfield(L, -2, "layouts");
+	luaL_requiref(L, "radium.scratchpads", luaopen_radium_scratchpads, 0);
+	lua_setfield(L, -2, "scratchpads");
 	luaL_requiref(L, "radium.theme", luaopen_radium_theme, 0);
 	lua_setfield(L, -2, "theme");
 	lua_setfield(L, -2, "__index");

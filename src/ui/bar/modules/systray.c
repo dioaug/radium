@@ -287,6 +287,12 @@ cleanupsystray(void)
 	systray = NULL;
 }
 
+Window
+systraywin(Monitor *m)
+{
+	return showsystray && systray && m == systraytomon() ? systray->win : None;
+}
+
 void
 raisesystray(Monitor *m)
 {

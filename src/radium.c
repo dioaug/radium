@@ -11,6 +11,7 @@
 #include <time.h>
 #include "core.h"
 #include "hotreload.h"
+#include "scratchpads.h"
 #include "ui/bar/bar.h"
 #include "ui/errors.h"
 #include "lua/lua.h"
@@ -34,9 +35,12 @@ reloadconfig(const char *config)
 	}
 	n = unloadconfig(old);
 	rlua_cleanup();
-	if (!rlua_init(config) && !ntags)
-		for (i = 0; i < n; i++)
-			addtag(old[i].id, old[i].title, old[i].layout, old[i].mode);
+	if (!rlua_init(config)) {
+		if (!ntags)
+			for (i = 0; i < n; i++)
+				addtag(old[i].id, old[i].title, old[i].layout, old[i].mode);
+		restorescratchpads();
+	}
 	applyconfig(old, n);
 }
 

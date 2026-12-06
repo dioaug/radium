@@ -13,6 +13,7 @@
 #include "lua_core.h"
 #include "lua_keybinds.h"
 #include "lua_layouts.h"
+#include "lua_scratchpads.h"
 #include "lua_windows.h"
 #include "lua_utils.h"
 
@@ -59,6 +60,7 @@ static void
 checkconfig(lua_State *L)
 {
 	rlua_layouts_check(L);
+	rlua_scratchpads_check();
 	rlua_keybinds_modkey(L);
 	rlua_windows_preferences(L);
 	rlua_keybinds_check();
