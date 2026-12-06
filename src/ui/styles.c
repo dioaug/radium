@@ -93,6 +93,10 @@ apply(Style *s, StyleProps *sizes, const StyleProps *p)
 		s->textverticalalign = p->textverticalalign;
 	if (p->set & SetGap)
 		s->layout.childGap = p->gap;
+	if (p->set & SetAlignItems)
+		s->layout.childAlignment.y = p->alignitems;
+	if (p->set & SetJustifyContent)
+		s->layout.childAlignment.x = p->justifycontent;
 	applystate(&s->base, &p->base);
 	applystate(&s->subdued, &p->subdued);
 	applystate(&s->selected, &p->selected);

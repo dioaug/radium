@@ -18,11 +18,15 @@
 #define COMPOSITED (SetOpacity | SetShadow | SetOutlineColor | SetOutlineWidth)
 
 static const char *states[] = { "hover", "selected", "subdued" };
-static const char *stylewide[] = { "font", "fontsize", "fontweight", "fontstyle", "textverticalalign", "gap",
+static const char *stylewide[] = { "font", "fontsize", "fontweight", "fontstyle", "textverticalalign", "alignitems", "justifycontent", "gap",
 	"width", "minwidth", "maxwidth", "height", "minheight", "maxheight", "size" };
 static const char *weights[] = { "thin", "extralight", "light", "regular", "medium", "semibold", "bold", "extrabold", "black" };
 static const char *fontstyles[] = { "normal", "oblique", "italic" };
 static const char *verticalaligns[] = { "baseline", "top", "middle", "bottom" };
+static const char *alignitems[] = { "top", "middle", "bottom" };
+static const Clay_LayoutAlignmentY alignitemsy[] = { CLAY_ALIGN_Y_TOP, CLAY_ALIGN_Y_CENTER, CLAY_ALIGN_Y_BOTTOM };
+static const char *justifycontent[] = { "left", "center", "right" };
+static const Clay_LayoutAlignmentX justifycontentx[] = { CLAY_ALIGN_X_LEFT, CLAY_ALIGN_X_CENTER, CLAY_ALIGN_X_RIGHT };
 
 static int
 nameindex(lua_State *L, int idx, const char *names[], size_t n)
@@ -207,6 +211,20 @@ parse(lua_State *L, int idx, StyleProps *p, StateStyle *st, const char *path, co
 			else {
 				p->textverticalalign = VAlignBaseline + i;
 				p->set |= SetTextVerticalAlign;
+			}
+		} else if (!strcmp(key, "alignitems")) {
+			if ((i = nameindex(L, -1, alignitems, LENGTH(alignitems))) < 0)
+				ui_errors_add(at, "**%s** must be top, middle or bottom", name);
+			else {
+				p->alignitems = alignitemsy[i];
+				p->set |= SetAlignItems;
+			}
+		} else if (!strcmp(key, "justifycontent")) {
+			if ((i = nameindex(L, -1, justifycontent, LENGTH(justifycontent))) < 0)
+				ui_errors_add(at, "**%s** must be left, center or right", name);
+			else {
+				p->justifycontent = justifycontentx[i];
+				p->set |= SetJustifyContent;
 			}
 		} else if (!strcmp(key, "gap")) {
 			if (!number(L, -1, 1, 0, &v[0]))
