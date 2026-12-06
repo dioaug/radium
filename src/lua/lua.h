@@ -19,6 +19,7 @@ int rlua_msghandler(lua_State *L);
 void rlua_startup(void);
 void rlua_keybind(const Arg *arg);
 void rlua_boundkeybind(const Arg *arg);
+void rlua_call(lua_State *L, int nargs);
 void rlua_callref(int ref);
 void rlua_unref(int ref);
 void rlua_cleanup(void);

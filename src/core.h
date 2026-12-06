@@ -208,6 +208,7 @@ void unfocus(Client *c, int setfocus);
 unsigned int unloadconfig(Tag *old);
 void unmanage(Client *c, int destroyed);
 void unmapnotify(XEvent *e);
+void unwatchfd(int fd);
 void updatecurrentdesktop(void);
 void updatebarpos(Monitor *m);
 void updatebars(void);
@@ -221,6 +222,7 @@ void updatesizehints(Client *c);
 void updatetitle(Client *c);
 void updatewindowtype(Client *c);
 void updatewmhints(Client *c);
+void watchfd(int fd, void (*func)(int fd));
 Client *wintoclient(Window w);
 Monitor *wintomon(Window w);
 int xerror(Display *dpy, XErrorEvent *ee);
@@ -230,6 +232,7 @@ void xinitvisual(void);
 
 // USED IN CONFIG
 void spawn(const Arg *arg);
+void spawnfd(const char *const argv[], int fd);
 void togglebar(const Arg *arg);
 void togglefloating(const Arg *arg);
 void togglefullscr(const Arg *arg);

@@ -27,15 +27,15 @@ rlua_msghandler(lua_State *L)
 	return 1;
 }
 
-/* Calls the function on top of the stack and pops it, printing its error if it fails. */
-static void
-call(lua_State *L)
+/* Calls the function below the nargs arguments on top of the stack and pops them, printing its error if it fails. */
+void
+rlua_call(lua_State *L, int nargs)
 {
-	int base = lua_gettop(L);
+	int base = lua_gettop(L) - nargs;
 
 	lua_pushcfunction(L, rlua_msghandler);
 	lua_insert(L, base);
-	if (lua_pcall(L, 0, 0, base) != LUA_OK)
+	if (lua_pcall(L, nargs, 0, base) != LUA_OK)
 		fprintf(stderr, "radium: %s\n", lua_tostring(L, -1));
 	lua_settop(L, base - 1);
 	rlua_keybinds_check();
@@ -174,7 +174,7 @@ rlua_startup(void)
 	lua_getfield(state, LUA_REGISTRYINDEX, STARTUP);
 	for (i = 1; i <= (lua_Integer)lua_rawlen(state, -1); i++) {
 		lua_rawgeti(state, -1, i);
-		call(state);
+		rlua_call(state, 0);
 	}
 	lua_pop(state, 1);
 }
@@ -184,7 +184,7 @@ rlua_keybind(const Arg *arg)
 {
 	lua_getfield(state, LUA_REGISTRYINDEX, KEYBINDS);
 	lua_rawgeti(state, -1, arg->i);
-	call(state);
+	rlua_call(state, 0);
 	lua_pop(state, 1);
 }
 
@@ -194,7 +194,7 @@ rlua_boundkeybind(const Arg *arg)
 	lua_getfield(state, LUA_REGISTRYINDEX, BOUNDKEYBINDS);
 	lua_rawgeti(state, -1, arg->i);
 	lua_rawgeti(state, -1, 1);
-	call(state);
+	rlua_call(state, 0);
 	lua_pop(state, 2);
 }
 
@@ -202,7 +202,7 @@ void
 rlua_callref(int ref)
 {
 	lua_rawgeti(state, LUA_REGISTRYINDEX, ref);
-	call(state);
+	rlua_call(state, 0);
 }
 
 void
@@ -214,6 +214,7 @@ rlua_unref(int ref)
 void
 rlua_cleanup(void)
 {
+	rlua_utils_cleanup(state);
 	lua_close(state);
 	state = NULL;
 }

@@ -100,6 +100,13 @@ Tag tags[MAXTAGS];
 unsigned int ntags;
 
 static Key *keybinds;
+
+typedef struct {
+	int fd;
+	void (*func)(int fd);
+} Watch;
+
+static Watch *watches;
 static Client *hovered;
 
 struct Pertag {
@@ -502,6 +509,9 @@ cleanup(void)
 	cleartags();
 	clearlayouts();
 	dynarray_destroy(keybinds);
+	if (watches)
+		dynarray_destroy(watches);
+	watches = NULL;
     // free(threads);
 	XDestroyWindow(dpy, wmcheckwin);
 	drw_free(drw);
@@ -1731,14 +1741,31 @@ restack(Monitor *m)
 	updatehover();
 }
 
+static int
+pollfds(int timeout)
+{
+	size_t i, j, n = watches ? dynarray_length(watches) : 0;
+	struct pollfd fds[n + 2];
+
+	fds[0] = (struct pollfd){ .fd = ConnectionNumber(dpy), .events = POLLIN };
+	fds[1] = (struct pollfd){ .fd = hotreload_fd(), .events = POLLIN };
+	for (i = 0; i < n; i++)
+		fds[i + 2] = (struct pollfd){ .fd = watches[i].fd, .events = POLLIN };
+	if (poll(fds, n + 2, timeout) <= 0)
+		return 0;
+	for (i = 2; i < n + 2; i++)
+		for (j = 0; fds[i].revents && j < dynarray_length(watches); j++)
+			if (watches[j].fd == fds[i].fd) {
+				watches[j].func(watches[j].fd);
+				break;
+			}
+	return fds[1].revents & POLLIN && hotreload_saved();
+}
+
 int
 run(void)
 {
 	XEvent ev;
-	struct pollfd pfd[] = {
-		{ .fd = ConnectionNumber(dpy), .events = POLLIN },
-		{ .fd = hotreload_fd(), .events = POLLIN },
-	};
 	int timeout;
 
 	/* main event loop */
@@ -1746,7 +1773,7 @@ run(void)
 	while (running && !reloading) {
 		timeout = ui_bar_runupdateintervals();
 		if (!XPending(dpy)) {
-			if (poll(pfd, LENGTH(pfd), timeout) > 0 && pfd[1].revents & POLLIN && hotreload_saved())
+			if (pollfds(timeout))
 				reloading = 1;
 			continue;
 		}
@@ -2216,11 +2243,21 @@ tagdividers(Monitor *m)
 void
 spawn(const Arg *arg)
 {
+	spawnfd(arg->v, -1);
+}
+
+void
+spawnfd(const char *const argv[], int fd)
+{
 	struct sigaction sa;
 
 	if (fork() == 0) {
 		if (dpy)
 			close(ConnectionNumber(dpy));
+		if (fd >= 0 && fd != STDOUT_FILENO) {
+			dup2(fd, STDOUT_FILENO);
+			close(fd);
+		}
 		setsid();
 
 		sigemptyset(&sa.sa_mask);
@@ -2228,8 +2265,8 @@ spawn(const Arg *arg)
 		sa.sa_handler = SIG_DFL;
 		sigaction(SIGCHLD, &sa, NULL);
 
-		execvp(((char **)arg->v)[0], (char **)arg->v);
-		die("radium: execvp '%s' failed:", ((char **)arg->v)[0]);
+		execvp(argv[0], (char *const *)argv);
+		die("radium: execvp '%s' failed:", argv[0]);
 	}
 }
 
@@ -2835,6 +2872,31 @@ viewtag(const Arg *arg)
 
 	if (selmon && (i = tagindex(arg->v)) >= 0)
 		view(&(Arg){ .ui = 1 << i });
+}
+
+void
+watchfd(int fd, void (*func)(int fd))
+{
+	Watch w = { fd, func };
+
+	if (!watches)
+		watches = dynarray_create(Watch);
+	dynarray_push(watches, w);
+}
+
+void
+unwatchfd(int fd)
+{
+	size_t i, n = watches ? dynarray_length(watches) : 0;
+	Watch last;
+
+	for (i = 0; i < n; i++)
+		if (watches[i].fd == fd) {
+			dynarray_pop(watches, &last);
+			if (i < n - 1)
+				watches[i] = last;
+			return;
+		}
 }
 
 Client *
