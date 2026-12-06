@@ -4,6 +4,7 @@
 
 #include "../ui/errors.h"
 #include "../util.h"
+#include "lua.h"
 #include "lua_theme.h"
 #include "lua_widgets.h"
 
@@ -26,8 +27,8 @@ static bool
 parse(lua_State *L, int idx, Widget *w, const char *path, const char *at, int depth)
 {
 	StyleProps props = {0};
-	char sub[256];
-	const char *type;
+	char sub[256], err[256];
+	const char *type, *source;
 	int base = lua_gettop(L), n, i;
 
 	idx = lua_absindex(L, idx);
@@ -46,12 +47,12 @@ parse(lua_State *L, int idx, Widget *w, const char *path, const char *at, int de
 	}
 	lua_getfield(L, idx, "type");
 	type = lua_tostring(L, -1);
-	if (lua_type(L, -1) != LUA_TSTRING || (strcmp(type, "text") && strcmp(type, "div"))) {
-		ui_errors_add(at, "**%s.type** must be \"text\" or \"div\"", path);
+	if (lua_type(L, -1) != LUA_TSTRING || (strcmp(type, "text") && strcmp(type, "div") && strcmp(type, "svg"))) {
+		ui_errors_add(at, "**%s.type** must be \"text\", \"div\" or \"svg\"", path);
 		lua_settop(L, base);
 		return false;
 	}
-	w->type = strcmp(type, "text") ? WidgetDiv : WidgetText;
+	w->type = !strcmp(type, "text") ? WidgetText : !strcmp(type, "svg") ? WidgetSvg : WidgetDiv;
 	if (lua_getfield(L, idx, "style") != LUA_TNIL) {
 		if (!lua_istable(L, -1))
 			ui_errors_add(at, "**%s.style** must be a table", path);
@@ -73,6 +74,24 @@ parse(lua_State *L, int idx, Widget *w, const char *path, const char *at, int de
 			return false;
 		}
 		ui_bar_widgets_settext(w, lua_tostring(L, -1));
+	} else if (w->type == WidgetSvg) {
+		if (lua_getfield(L, idx, "source") != LUA_TSTRING) {
+			ui_errors_add(at, "**%s.source** must be a string", path);
+			lua_settop(L, base);
+			return false;
+		}
+		source = lua_tostring(L, -1);
+		if (source[strspn(source, " \t\r\n")] != '<' && source[0] != '/' && strncmp(source, "~/", 2)) {
+			lua_getfield(L, LUA_REGISTRYINDEX, CONFIGDIR);
+			lua_pushvalue(L, -2);
+			lua_concat(L, 2);
+			source = lua_tostring(L, -1);
+		}
+		if (!(w->svg = drw_svg_load(source, err, sizeof err))) {
+			ui_errors_add(at, "**%s.source**: %s", path, err);
+			lua_settop(L, base);
+			return false;
+		}
 	} else if (lua_getfield(L, idx, "children") != LUA_TNIL) {
 		if (!lua_istable(L, -1)) {
 			ui_errors_add(at, "**%s.children** must be a list of widgets", path);

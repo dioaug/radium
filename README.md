@@ -4,7 +4,7 @@ Radium Window Manager
 Requirements
 ------------
 In order to build radium you need the Xlib, Xcomposite, Xdamage, OpenGL
-(GLX) and Lua 5.4 header files.
+(GLX), librsvg and Lua 5.4 header files.
 
 Installation
 ------------

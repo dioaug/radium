@@ -24,8 +24,8 @@ FREETYPEINC = /usr/include/freetype2
 # Lua, the pkg-config name of the version to use
 LUA = lua5.4
 
-PKG_CONFIG_CFLAGS = $(shell pkg-config --cflags pangocairo pangoft2 xkbcommon xcomposite xdamage gl pixman-1 $(LUA))
-PKG_CONFIG_LIBS   = $(shell pkg-config --libs pangocairo pangoft2 xkbcommon xcomposite xdamage gl pixman-1 $(LUA))
+PKG_CONFIG_CFLAGS = $(shell pkg-config --cflags pangocairo pangoft2 xkbcommon xcomposite xdamage gl pixman-1 librsvg-2.0 $(LUA))
+PKG_CONFIG_LIBS   = $(shell pkg-config --libs pangocairo pangoft2 xkbcommon xcomposite xdamage gl pixman-1 librsvg-2.0 $(LUA))
 
 # includes and libs
 INCS = -I${X11INC} -I${FREETYPEINC} ${PKG_CONFIG_CFLAGS}

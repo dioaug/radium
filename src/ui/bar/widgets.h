@@ -5,7 +5,7 @@
 #include "../../draw.h"
 #include "../../../lib/clay/clay.h"
 
-enum { WidgetText, WidgetDiv };
+enum { WidgetText, WidgetDiv, WidgetSvg };
 
 typedef struct {
 	char *text;
@@ -20,6 +20,7 @@ typedef struct Widget {
 	char *text;
 	WidgetSpan *spans;
 	int nspans;
+	DrwSvg *svg;
 	bool styled;
 	Style style;
 	struct Widget *children;

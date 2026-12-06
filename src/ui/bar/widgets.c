@@ -173,6 +173,7 @@ ui_bar_widgets_clear(Widget *w)
 	free(w->spans);
 	free(w->children);
 	free(w->text);
+	drw_svg_free(w->svg);
 }
 
 void
@@ -221,6 +222,50 @@ layouttext(const Widget *w, Clay_TextElementConfig text)
 	}
 }
 
+static float
+fixedsize(Clay_SizingAxis a, float padding)
+{
+	return a.type == CLAY__SIZING_TYPE_FIXED ? MAX(a.size.minMax.min - padding, 0) : 0;
+}
+
+static void
+fitsvg(float *main, float *cross, float aspect, Clay_SizingAxis a, float padding)
+{
+	float max = a.type == CLAY__SIZING_TYPE_FIT && a.size.minMax.max > 0 ? MAX(a.size.minMax.max - padding, 0) : 0;
+	float min = a.type == CLAY__SIZING_TYPE_FIT ? MAX(a.size.minMax.min - padding, 0) : 0;
+
+	if (max && *main > max) {
+		*main = max;
+		*cross = max * aspect;
+	}
+	if (min && *main < min) {
+		*main = min;
+		*cross = min * aspect;
+	}
+}
+
+static void
+layoutsvg(const Widget *w, const Style *s, Clay_TextElementConfig text)
+{
+	Clay_Dimensions size = drw_svg_size(w->svg, clay_text(text).fontSize);
+	Clay_Padding p = !s ? (Clay_Padding){0} : s->base.set & SetPadding ? s->base.padding : s->layout.padding;
+	float aspect = size.width / size.height;
+	float width = s ? fixedsize(s->layout.sizing.width, p.left + p.right) : 0;
+	float height = s ? fixedsize(s->layout.sizing.height, p.top + p.bottom) : 0;
+
+	if (width && height)
+		size = (Clay_Dimensions){ width, height };
+	else if (width)
+		size = (Clay_Dimensions){ width, aspect > 0 ? width / aspect : width };
+	else if (height)
+		size = (Clay_Dimensions){ height * aspect, height };
+	else if (s) {
+		fitsvg(&size.width, &size.height, aspect > 0 ? 1 / aspect : 1, s->layout.sizing.width, p.left + p.right);
+		fitsvg(&size.height, &size.width, aspect, s->layout.sizing.height, p.top + p.bottom);
+	}
+	clay_svg(w->svg, size, text.textColor);
+}
+
 void
 ui_bar_widgets_layout(const Widget *w, const Style *parent, Clay_TextElementConfig text)
 {
@@ -228,8 +273,14 @@ ui_bar_widgets_layout(const Widget *w, const Style *parent, Clay_TextElementConf
 		layouttext(w, clay_text_style(parent, text, 0));
 		return;
 	}
+	if (w->type == WidgetSvg && !w->styled) {
+		layoutsvg(w, NULL, clay_text_inherit(parent, text, 0));
+		return;
+	}
 	CLAY_AUTO_ID(clay_style(&w->style, 0)) {
-		if (w->type == WidgetText)
+		if (w->type == WidgetSvg)
+			layoutsvg(w, &w->style, clay_text_inherit(&w->style, text, 0));
+		else if (w->type == WidgetText)
 			layouttext(w, clay_text_style(&w->style, text, 0));
 		else {
 			text = clay_text_inherit(&w->style, text, 0);

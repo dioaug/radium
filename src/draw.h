@@ -9,6 +9,8 @@ typedef struct {
 	Cursor cursor;
 } Cur;
 
+typedef struct DrwSvg DrwSvg;
+
 typedef struct {
 	int width;
 	int height;
@@ -117,6 +119,9 @@ bool drw_font_add(const char *path);
 void drw_font_clear(void);
 void drw_text(Drw *drw, int x, int y, const char *text, int len, uint16_t font, uint16_t size, Clay_Color color, int width);
 Clay_Dimensions drw_textextents(Drw *drw, const char *text, int len, uint16_t font, uint16_t size);
+DrwSvg *drw_svg_load(const char *source, char *err, size_t errlen);
+void drw_svg_free(DrwSvg *svg);
+Clay_Dimensions drw_svg_size(const DrwSvg *svg, uint16_t fontsize);
 
 /* Map functions */
 void drw_map(Drw *drw, Window win, int x, int y, unsigned int w, unsigned int h);
@@ -138,6 +143,7 @@ Clay_TextElementConfig clay_text_font(Clay_TextElementConfig text, const char *f
 float clay_text_baseline(Clay_String s, Clay_TextElementConfig text, float *height);
 Clay_TextElementConfig clay_text_offset(Clay_TextElementConfig text, float y);
 uint16_t clay_text_verticalalign(void);
+void clay_svg(DrwSvg *svg, Clay_Dimensions size, Clay_Color color);
 bool clay_pointer_move(ClayPointer *p, int x, int y);
 bool clay_pointer_leave(ClayPointer *p);
 void clay_clickable(void *data, int index); // call first thing inside an element, so clicks on it give data and index

@@ -12,6 +12,7 @@
 #include <fontconfig/fontconfig.h>
 #include <pango/pangocairo.h>
 #include <pango/pangofc-fontmap.h>
+#include <librsvg/rsvg.h>
 
 #include "draw.h"
 #include "util.h"
@@ -361,6 +362,88 @@ drw_cur_free(Drw *drw, Cur *cursor)
 	free(cursor);
 }
 
+struct DrwSvg {
+	RsvgHandle *handle;
+	Clay_Dimensions size;
+	float aspect;
+	Clay_Color color;
+	bool colored;
+};
+
+DrwSvg *
+drw_svg_load(const char *source, char *err, size_t errlen)
+{
+	const char *markup = source + strspn(source, " \t\r\n"), *home;
+	char *path = NULL;
+	GError *e = NULL;
+	RsvgHandle *h;
+	RsvgLength lw, lh;
+	RsvgRectangle vb;
+	gboolean hasw, hash, hasvb;
+	gdouble w, ht;
+	DrwSvg *svg;
+
+	if (*markup == '<')
+		h = rsvg_handle_new_from_data((const guint8 *)markup, strlen(markup), &e);
+	else {
+		if (source[0] == '~' && source[1] == '/' && (home = getenv("HOME")))
+			path = g_build_filename(home, source + 2, NULL);
+		h = rsvg_handle_new_from_file(path ? path : source, &e);
+		g_free(path);
+	}
+	if (!h) {
+		snprintf(err, errlen, "%s", e ? e->message : "the SVG can't be loaded");
+		g_clear_error(&e);
+		return NULL;
+	}
+	rsvg_handle_set_dpi(h, 96);
+	svg = ecalloc(1, sizeof(*svg));
+	svg->handle = h;
+	if (rsvg_handle_get_intrinsic_size_in_pixels(h, &w, &ht) && w > 0 && ht > 0)
+		svg->size = (Clay_Dimensions){ w, ht };
+	rsvg_handle_get_intrinsic_dimensions(h, &hasw, &lw, &hash, &lh, &hasvb, &vb);
+	if (svg->size.height > 0)
+		svg->aspect = svg->size.width / svg->size.height;
+	else
+		svg->aspect = hasvb && vb.width > 0 && vb.height > 0 ? vb.width / vb.height : 1;
+	return svg;
+}
+
+void
+drw_svg_free(DrwSvg *svg)
+{
+	if (!svg)
+		return;
+	g_object_unref(svg->handle);
+	free(svg);
+}
+
+Clay_Dimensions
+drw_svg_size(const DrwSvg *svg, uint16_t fontsize)
+{
+	float height = roundf((fontsize ? fontsize : defaultfontsize) * 4 / 3.0f);
+
+	if (svg->size.height > 0)
+		return svg->size;
+	return (Clay_Dimensions){ roundf(height * svg->aspect), height };
+}
+
+static void
+drwsvg(Drw *drw, Clay_BoundingBox box, DrwSvg *svg, Clay_Color color)
+{
+	RsvgRectangle viewport = { box.x, box.y, box.width, box.height };
+	char css[64];
+
+	if (!svg->colored || memcmp(&svg->color, &color, sizeof(color))) {
+		snprintf(css, sizeof(css), ":root { color: #%02x%02x%02x%02x !important; }",
+			(int)roundf(color.r * 255), (int)roundf(color.g * 255), (int)roundf(color.b * 255), (int)roundf(color.a * 255));
+		rsvg_handle_set_stylesheet(svg->handle, (const guint8 *)css, strlen(css), NULL);
+		svg->color = color;
+		svg->colored = true;
+	}
+	rsvg_handle_render_document(svg->handle, drw->ctx, &viewport, NULL);
+}
+
 static const Clay_Color transparent = {0, 0, 0, 0};
 static const Clay_BorderWidth noborder = {0};
 
@@ -410,6 +493,22 @@ typedef struct {
 
 static ClayDecor claydecors[128];
 static int nclaydecors;
+
+typedef struct {
+	DrwSvg *svg;
+	Clay_Color color;
+} ClaySvg;
+
+static ClaySvg claysvgs[128];
+static int nclaysvgs;
+
+static ClaySvg *
+claysvg(void *p)
+{
+	if ((uintptr_t)p - (uintptr_t)claysvgs >= sizeof(claysvgs))
+		return NULL;
+	return p;
+}
 
 static ClayDecor *
 claydecor(void *p)
@@ -463,6 +562,7 @@ clay_layout_render(Drw *drw, Clay_RenderCommandArray cmds)
 	for (int i = 0; i < cmds.length; i++) {
 		Clay_RenderCommand *cmd = Clay_RenderCommandArray_Get(&cmds, i);
 		Clay_BoundingBox b = cmd->boundingBox;
+		ClaySvg *svg;
 		/* snapped to whole pixels so edges stay sharp */
 		Clay_BoundingBox px = {
 			.x = roundf(b.x),
@@ -487,6 +587,8 @@ clay_layout_render(Drw *drw, Clay_RenderCommandArray cmds)
 		case CLAY_RENDER_COMMAND_TYPE_CUSTOM:
 			if (claydecor(cmd->renderData.custom.customData))
 				claydrawdecor(drw, px, cmd->renderData.custom.customData);
+			else if ((svg = claysvg(cmd->renderData.custom.customData)))
+				drwsvg(drw, px, svg->svg, svg->color);
 			break;
 		case CLAY_RENDER_COMMAND_TYPE_TEXT: {
 			Clay_TextRenderData *t = &cmd->renderData.text;
@@ -688,6 +790,7 @@ clay_layout_begin(ClayPointer *p, Clay_Dimensions size)
 	claynnextclick = 0;
 	nclayfits = 0;
 	nclaydecors = 0;
+	nclaysvgs = 0;
 	nfonts = 0;
 	Clay_SetLayoutDimensions(size);
 	Clay_BeginLayout();
@@ -851,6 +954,20 @@ uint16_t
 clay_text_verticalalign(void)
 {
 	return inheritedfont().verticalalign;
+}
+
+void
+clay_svg(DrwSvg *svg, Clay_Dimensions size, Clay_Color color)
+{
+	Clay_ElementDeclaration d = {
+		.layout = { .sizing = { CLAY_SIZING_FIXED(size.width), CLAY_SIZING_FIXED(size.height) } },
+	};
+
+	if (nclaysvgs < LENGTH(claysvgs)) {
+		claysvgs[nclaysvgs] = (ClaySvg){ svg, color };
+		d.custom.customData = &claysvgs[nclaysvgs++];
+	}
+	CLAY_AUTO_ID(d) {}
 }
 
 Clay_TextElementConfig

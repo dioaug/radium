@@ -22,7 +22,7 @@
 ---@class radium.widgets
 local widgets = {}
 
----@alias radium.widget radium.widget.text|radium.widget.div|string
+---@alias radium.widget radium.widget.text|radium.widget.div|radium.widget.svg|string
 
 ---@class radium.widget.text
 ---@field type "text"
@@ -32,6 +32,11 @@ local widgets = {}
 ---@class radium.widget.div
 ---@field type "div"
 ---@field children? radium.widget[] Laid out in a row and centered vertically
+---@field style? radium.theme.properties Takes everything but `opacity` and `shadow`
+
+---@class radium.widget.svg
+---@field type "svg"
+---@field source string A file path or the SVG itself, starting with `<`. Relative paths like `"icons/volume.svg"` start from the config's folder, and `~/` is the home directory
 ---@field style? radium.theme.properties Takes everything but `opacity` and `shadow`
 
 ---@class radium.widgets.textargs
@@ -62,6 +67,27 @@ function widgets.div(args)
         children[i] = child
     end
     return { type = "div", children = children, style = args.style }
+end
+
+---@class radium.widgets.svgargs
+---@field [1] string
+---@field style? radium.theme.properties
+
+---An SVG image, from a file path or the SVG markup, as a string or `{ source, style = { ... } }`.
+---`textcolor` paints whatever the SVG fills or strokes with `currentColor`. Without a `width` or
+---`height` the image has its own size (or the font size, for SVGs with only a viewBox); with one
+---of them the other follows the image's aspect ratio.
+---
+---```lua
+---widgets.svg({ "icons/volume.svg", style = { size = 14, textcolor = "#ffffff" } })
+---```
+---@param args string|radium.widgets.svgargs
+---@return radium.widget.svg
+function widgets.svg(args)
+    if type(args) ~= "table" then
+        return { type = "svg", source = tostring(args) }
+    end
+    return { type = "svg", source = args[1], style = args.style }
 end
 
 return widgets
