@@ -364,6 +364,8 @@ drw_cur_free(Drw *drw, Cur *cursor)
 static const Clay_Color transparent = {0, 0, 0, 0};
 static const Clay_BorderWidth noborder = {0};
 
+static Drw *claydrw;
+
 static Clay_Dimensions
 claymeasuretextfunc(Clay_StringSlice text, Clay_TextElementConfig *config, void *userdata)
 {
@@ -386,6 +388,7 @@ clay_layout_init(Drw *drw)
 	Clay_Initialize(Clay_CreateArenaWithCapacityAndMemory(size, ecalloc(1, size)),
 		(Clay_Dimensions){ 0, 0 }, (Clay_ErrorHandler){ clayerror, NULL });
 	Clay_SetMeasureTextFunction(claymeasuretextfunc, drw);
+	claydrw = drw;
 	fontid(defaultfont, 0, 0);
 }
 
@@ -786,6 +789,34 @@ clay_text(Clay_TextElementConfig text)
 	if (!text.fontSize)
 		text.fontSize = f.size;
 	return text;
+}
+
+Clay_TextElementConfig
+clay_text_font(Clay_TextElementConfig text, const char *font, uint16_t size, uint16_t weight, uint16_t style)
+{
+	const FontDesc *f;
+
+	text = clay_text(text);
+	f = &fontdescs[text.fontId < nfontdescs ? text.fontId : 0];
+	if (font || weight || style)
+		text.fontId = fontid(font ? font : f->name, weight ? weight : f->weight, style ? style : f->style);
+	if (size)
+		text.fontSize = size;
+	return text;
+}
+
+float
+clay_text_baseline(Clay_String s, Clay_TextElementConfig text)
+{
+	PangoLayout *layout;
+	float b;
+
+	if (!claydrw || !s.length)
+		return 0;
+	layout = createlayout(claydrw, s.chars, s.length, text.fontId, text.fontSize);
+	b = (float)pango_layout_get_baseline(layout) / PANGO_SCALE;
+	g_object_unref(layout);
+	return b;
 }
 
 Clay_TextElementConfig

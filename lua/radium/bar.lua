@@ -105,7 +105,7 @@ function modules.wintitle(args) end
 ---@field style? radium.theme.properties Styles the module, over the theme
 
 ---@class radium.bar.customargs
----@field [1] radium.widget|fun(): any The content: a string, a widget from `radium.widgets`, or a function that returns one
+---@field [1] radium.widget|fun(): any The content: a string (rich text, see `radium.widgets`), a widget from `radium.widgets`, or a function that returns one
 ---@field config? radium.bar.customconfig
 
 ---Shows a text or widgets, and can run a function when it's clicked or scrolled. The module is

@@ -33,7 +33,7 @@ parse(lua_State *L, int idx, Widget *w, const char *path, const char *at, int de
 	idx = lua_absindex(L, idx);
 	*w = (Widget){ .type = WidgetText };
 	if (lua_type(L, idx) == LUA_TSTRING || lua_type(L, idx) == LUA_TNUMBER) {
-		w->text = estrdup(lua_tostring(L, idx));
+		ui_bar_widgets_settext(w, lua_tostring(L, idx));
 		return true;
 	}
 	if (!lua_istable(L, idx)) {
@@ -72,7 +72,7 @@ parse(lua_State *L, int idx, Widget *w, const char *path, const char *at, int de
 			lua_settop(L, base);
 			return false;
 		}
-		w->text = estrdup(lua_tostring(L, -1));
+		ui_bar_widgets_settext(w, lua_tostring(L, -1));
 	} else if (lua_getfield(L, idx, "children") != LUA_TNIL) {
 		if (!lua_istable(L, -1)) {
 			ui_errors_add(at, "**%s.children** must be a list of widgets", path);

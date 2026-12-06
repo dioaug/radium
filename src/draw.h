@@ -132,6 +132,8 @@ Clay_ElementDeclaration clay_style(const Style *s, int states); // pass it as th
 Clay_TextElementConfig clay_text(Clay_TextElementConfig text);
 Clay_TextElementConfig clay_text_style(const Style *s, Clay_TextElementConfig text, int states); // text with the text colors of the element's base and states
 Clay_TextElementConfig clay_text_inherit(const Style *s, Clay_TextElementConfig text, int states);
+Clay_TextElementConfig clay_text_font(Clay_TextElementConfig text, const char *font, uint16_t size, uint16_t weight, uint16_t style);
+float clay_text_baseline(Clay_String s, Clay_TextElementConfig text);
 bool clay_pointer_move(ClayPointer *p, int x, int y);
 bool clay_pointer_leave(ClayPointer *p);
 void clay_clickable(void *data, int index); // call first thing inside an element, so clicks on it give data and index

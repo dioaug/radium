@@ -14,6 +14,11 @@
 ---    }),
 ---})
 ---```
+---
+---Texts are rich text: `<b>`, `<i>`, `<color=#ff0000>`, `<size=12>` and `<font=monospace>`
+---change the text up to their closing tag, like `"<color=#ff0000>Lorem</color> Ipsum"`.
+---Tags nest, and anything that isn't one of these tags stays as written. `<<` is a literal `<`,
+---and `utils.richtext.escape()` makes text from elsewhere show as written.
 ---@class radium.widgets
 local widgets = {}
 
@@ -21,7 +26,7 @@ local widgets = {}
 
 ---@class radium.widget.text
 ---@field type "text"
----@field text string
+---@field text string Rich text, see `radium.widgets`
 ---@field style? radium.theme.properties Takes everything but `opacity` and `shadow`
 
 ---@class radium.widget.div

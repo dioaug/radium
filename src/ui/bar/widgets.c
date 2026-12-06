@@ -1,7 +1,149 @@
+#include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "widgets.h"
+#include "../styles.h"
 #include "../../util.h"
+
+#define MAXTAGS 16
+
+enum { TagB, TagI, TagColor, TagSize, TagFont };
+
+static const char *tags[] = { [TagB] = "b", [TagI] = "i", [TagColor] = "color", [TagSize] = "size", [TagFont] = "font" };
+
+typedef struct {
+	int tag;
+	WidgetSpan format;
+} OpenTag;
+
+static int
+tagindex(const char *name, size_t len)
+{
+	for (size_t i = 0; i < LENGTH(tags); i++)
+		if (strlen(tags[i]) == len && !strncmp(tags[i], name, len))
+			return i;
+	return -1;
+}
+
+static bool
+opentag(const char *s, size_t len, WidgetSpan *f, int *tag)
+{
+	const char *eq = memchr(s, '=', len);
+	char value[128], *end;
+	size_t n = eq ? (size_t)(s + len - eq - 1) : 0;
+	long size;
+
+	if ((*tag = tagindex(s, eq ? (size_t)(eq - s) : len)) < 0 || n >= sizeof value)
+		return false;
+	memcpy(value, eq ? eq + 1 : "", n);
+	value[n] = '\0';
+	switch (*tag) {
+	case TagB:
+	case TagI:
+		if (eq)
+			return false;
+		if (*tag == TagB)
+			f->weight = WeightBold;
+		else
+			f->style = StyleItalic;
+		return true;
+	case TagColor:
+		return eq && (f->colored = ui_styles_color(value, &f->color));
+	case TagSize:
+		size = strtol(value, &end, 10);
+		if (!eq || end == value || *end || size <= 0 || size > 1000)
+			return false;
+		f->size = size;
+		return true;
+	case TagFont:
+		if (!eq || !value[0])
+			return false;
+		f->font = estrdup(value);
+		return true;
+	}
+	return false;
+}
+
+static void
+addspan(Widget *w, const char *text, size_t len, const WidgetSpan *f)
+{
+	WidgetSpan *s;
+
+	if (!len)
+		return;
+	s = &w->spans[w->nspans++];
+	*s = *f;
+	s->text = ecalloc(len + 1, 1);
+	memcpy(s->text, text, len);
+	s->font = f->font ? estrdup(f->font) : NULL;
+}
+
+void
+ui_bar_widgets_settext(Widget *w, const char *text)
+{
+	OpenTag open[MAXTAGS];
+	WidgetSpan f = {0}, next;
+	const char *p, *close;
+	char *plain = ecalloc(strlen(text) + 1, 1);
+	size_t len = 0, start = 0;
+	bool formatted = false;
+	int nopen = 0, tag, n = 1;
+
+	for (p = text; *p; p++)
+		n += *p == '<';
+	w->spans = ecalloc(n, sizeof(*w->spans));
+	for (p = text; *p; p++) {
+		if (p[0] == '<' && p[1] == '<') {
+			plain[len++] = *p++;
+			continue;
+		}
+		if (*p != '<' || !(close = strchr(p + 1, '>'))) {
+			plain[len++] = *p;
+			continue;
+		}
+		if (p[1] == '/') {
+			if (!nopen || open[nopen - 1].tag != tagindex(p + 2, close - p - 2)) {
+				plain[len++] = *p;
+				continue;
+			}
+			addspan(w, plain + start, len - start, &f);
+			free(f.font);
+			f = open[--nopen].format;
+		} else {
+			next = f;
+			next.font = NULL;
+			if (nopen == MAXTAGS || !opentag(p + 1, close - p - 1, &next, &tag)) {
+				free(next.font);
+				plain[len++] = *p;
+				continue;
+			}
+			if (!next.font && f.font)
+				next.font = estrdup(f.font);
+			addspan(w, plain + start, len - start, &f);
+			open[nopen++] = (OpenTag){ tag, f };
+			f = next;
+		}
+		start = len;
+		p = close;
+		formatted = true;
+	}
+	addspan(w, plain + start, len - start, &f);
+	free(f.font);
+	while (nopen > 0)
+		free(open[--nopen].format.font);
+	free(w->text);
+	w->text = plain;
+	if (!formatted) {
+		for (int i = 0; i < w->nspans; i++) {
+			free(w->spans[i].text);
+			free(w->spans[i].font);
+		}
+		free(w->spans);
+		w->spans = NULL;
+		w->nspans = 0;
+	}
+}
 
 Widget *
 ui_bar_widgets_text(const char *text)
@@ -9,7 +151,7 @@ ui_bar_widgets_text(const char *text)
 	Widget *w = ecalloc(1, sizeof(*w));
 
 	w->type = WidgetText;
-	w->text = estrdup(text);
+	ui_bar_widgets_settext(w, text);
 	return w;
 }
 
@@ -24,6 +166,11 @@ ui_bar_widgets_clear(Widget *w)
 {
 	for (int i = 0; i < w->nchildren; i++)
 		ui_bar_widgets_clear(&w->children[i]);
+	for (int i = 0; i < w->nspans; i++) {
+		free(w->spans[i].text);
+		free(w->spans[i].font);
+	}
+	free(w->spans);
 	free(w->children);
 	free(w->text);
 }
@@ -37,16 +184,41 @@ ui_bar_widgets_free(Widget *w)
 	free(w);
 }
 
+static void
+layouttext(const Widget *w, Clay_TextElementConfig text)
+{
+	Clay_TextElementConfig t[w->nspans ? w->nspans : 1];
+	float baseline[w->nspans ? w->nspans : 1], top = 0;
+	int i;
+
+	if (!w->nspans) {
+		CLAY_TEXT(clay_string(w->text), text);
+		return;
+	}
+	for (i = 0; i < w->nspans; i++) {
+		t[i] = clay_text_font(text, w->spans[i].font, w->spans[i].size, w->spans[i].weight, w->spans[i].style);
+		if (w->spans[i].colored)
+			t[i].textColor = w->spans[i].color;
+		baseline[i] = clay_text_baseline(clay_string(w->spans[i].text), t[i]);
+		top = MAX(top, baseline[i]);
+	}
+	CLAY_AUTO_ID({ .layout = { .layoutDirection = CLAY_LEFT_TO_RIGHT } }) {
+		for (i = 0; i < w->nspans; i++)
+			CLAY_AUTO_ID({ .layout = { .padding = { .top = roundf(top - baseline[i]) } } })
+				CLAY_TEXT(clay_string(w->spans[i].text), t[i]);
+	}
+}
+
 void
 ui_bar_widgets_layout(const Widget *w, const Style *parent, Clay_TextElementConfig text)
 {
 	if (w->type == WidgetText && !w->styled) {
-		CLAY_TEXT(clay_string(w->text), clay_text_style(parent, text, 0));
+		layouttext(w, clay_text_style(parent, text, 0));
 		return;
 	}
 	CLAY_AUTO_ID(clay_style(&w->style, 0)) {
 		if (w->type == WidgetText)
-			CLAY_TEXT(clay_string(w->text), clay_text_style(&w->style, text, 0));
+			layouttext(w, clay_text_style(&w->style, text, 0));
 		else {
 			text = clay_text_inherit(&w->style, text, 0);
 			for (int i = 0; i < w->nchildren; i++)

@@ -14,6 +14,13 @@ utils_sh(lua_State *L)
 	return 0;
 }
 
+static int
+richtext_escape(lua_State *L)
+{
+	luaL_gsub(L, luaL_checkstring(L, 1), "<", "<<");
+	return 1;
+}
+
 int
 luaopen_radium_utils(lua_State *L)
 {
@@ -21,7 +28,13 @@ luaopen_radium_utils(lua_State *L)
 		{ "sh", utils_sh },
 		{ NULL, NULL }
 	};
+	static const luaL_Reg richtext[] = {
+		{ "escape", richtext_escape },
+		{ NULL, NULL }
+	};
 
 	luaL_newlib(L, funcs);
+	luaL_newlib(L, richtext);
+	lua_setfield(L, -2, "richtext");
 	return 1;
 }
