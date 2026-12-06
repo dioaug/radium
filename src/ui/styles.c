@@ -89,6 +89,8 @@ apply(Style *s, StyleProps *sizes, const StyleProps *p)
 		s->fontweight = p->fontweight;
 	if (p->set & SetFontStyle)
 		s->fontstyle = p->fontstyle;
+	if (p->set & SetTextVerticalAlign)
+		s->textverticalalign = p->textverticalalign;
 	if (p->set & SetGap)
 		s->layout.childGap = p->gap;
 	applystate(&s->base, &p->base);

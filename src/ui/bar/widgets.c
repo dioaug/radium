@@ -187,8 +187,12 @@ ui_bar_widgets_free(Widget *w)
 static void
 layouttext(const Widget *w, Clay_TextElementConfig text)
 {
+	static const Clay_LayoutAlignmentY align[] = {
+		[VAlignTop] = CLAY_ALIGN_Y_TOP, [VAlignMiddle] = CLAY_ALIGN_Y_CENTER, [VAlignBottom] = CLAY_ALIGN_Y_BOTTOM,
+	};
 	Clay_TextElementConfig t[w->nspans ? w->nspans : 1];
-	float baseline[w->nspans ? w->nspans : 1], top = 0;
+	float baseline[w->nspans ? w->nspans : 1], height[w->nspans ? w->nspans : 1], top = 0, bottom = 0;
+	uint16_t mode = clay_text_verticalalign();
 	int i;
 
 	if (!w->nspans) {
@@ -199,13 +203,21 @@ layouttext(const Widget *w, Clay_TextElementConfig text)
 		t[i] = clay_text_font(text, w->spans[i].font, w->spans[i].size, w->spans[i].weight, w->spans[i].style);
 		if (w->spans[i].colored)
 			t[i].textColor = w->spans[i].color;
-		baseline[i] = clay_text_baseline(clay_string(w->spans[i].text), t[i]);
-		top = MAX(top, baseline[i]);
 	}
-	CLAY_AUTO_ID({ .layout = { .layoutDirection = CLAY_LEFT_TO_RIGHT } }) {
-		for (i = 0; i < w->nspans; i++)
-			CLAY_AUTO_ID({ .layout = { .padding = { .top = roundf(top - baseline[i]) } } })
+	if (mode > VAlignBaseline && mode < LENGTH(align)) {
+		CLAY_AUTO_ID({ .layout = { .childAlignment = { .y = align[mode] } } }) {
+			for (i = 0; i < w->nspans; i++)
 				CLAY_TEXT(clay_string(w->spans[i].text), t[i]);
+		}
+		return;
+	}
+	for (i = 0; i < w->nspans; i++)
+		top = MAX(top, baseline[i] = clay_text_baseline(clay_string(w->spans[i].text), t[i], &height[i]));
+	for (i = 0; i < w->nspans; i++)
+		bottom = MAX(bottom, roundf(top - baseline[i]) + height[i]);
+	CLAY_AUTO_ID({ .layout = { .sizing = { .height = CLAY_SIZING_FIT(bottom) } } }) {
+		for (i = 0; i < w->nspans; i++)
+			CLAY_TEXT(clay_string(w->spans[i].text), clay_text_offset(t[i], roundf(top - baseline[i])));
 	}
 }
 

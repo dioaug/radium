@@ -60,6 +60,7 @@ typedef struct {
 	uint16_t fontsize;
 	uint16_t fontweight;
 	uint16_t fontstyle;
+	uint16_t textverticalalign;
 	Clay_LayoutConfig layout;
 	uint16_t width, height;
 	StateStyle base;
@@ -75,6 +76,7 @@ enum { SetBackgroundColor = 1 << 0, SetCornerRadius = 1 << 1, SetBorderColor = 1
 enum { WeightThin = 1, WeightExtraLight, WeightLight, WeightRegular, WeightMedium,
 	WeightSemiBold, WeightBold, WeightExtraBold, WeightBlack };
 enum { StyleNormal = 1, StyleOblique, StyleItalic };
+enum { VAlignBaseline = 1, VAlignTop, VAlignMiddle, VAlignBottom };
 
 typedef struct {
 	uint32_t id;
@@ -133,7 +135,9 @@ Clay_TextElementConfig clay_text(Clay_TextElementConfig text);
 Clay_TextElementConfig clay_text_style(const Style *s, Clay_TextElementConfig text, int states); // text with the text colors of the element's base and states
 Clay_TextElementConfig clay_text_inherit(const Style *s, Clay_TextElementConfig text, int states);
 Clay_TextElementConfig clay_text_font(Clay_TextElementConfig text, const char *font, uint16_t size, uint16_t weight, uint16_t style);
-float clay_text_baseline(Clay_String s, Clay_TextElementConfig text);
+float clay_text_baseline(Clay_String s, Clay_TextElementConfig text, float *height);
+Clay_TextElementConfig clay_text_offset(Clay_TextElementConfig text, float y);
+uint16_t clay_text_verticalalign(void);
 bool clay_pointer_move(ClayPointer *p, int x, int y);
 bool clay_pointer_leave(ClayPointer *p);
 void clay_clickable(void *data, int index); // call first thing inside an element, so clicks on it give data and index

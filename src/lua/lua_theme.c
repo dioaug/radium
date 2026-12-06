@@ -18,10 +18,11 @@
 #define COMPOSITED (SetOpacity | SetShadow | SetOutlineColor | SetOutlineWidth)
 
 static const char *states[] = { "hover", "selected", "subdued" };
-static const char *stylewide[] = { "font", "fontsize", "fontweight", "fontstyle", "gap",
+static const char *stylewide[] = { "font", "fontsize", "fontweight", "fontstyle", "textverticalalign", "gap",
 	"width", "minwidth", "maxwidth", "height", "minheight", "maxheight", "size" };
 static const char *weights[] = { "thin", "extralight", "light", "regular", "medium", "semibold", "bold", "extrabold", "black" };
 static const char *fontstyles[] = { "normal", "oblique", "italic" };
+static const char *verticalaligns[] = { "baseline", "top", "middle", "bottom" };
 
 static int
 nameindex(lua_State *L, int idx, const char *names[], size_t n)
@@ -199,6 +200,13 @@ parse(lua_State *L, int idx, StyleProps *p, StateStyle *st, const char *path, co
 			else {
 				p->fontstyle = StyleNormal + i;
 				p->set |= SetFontStyle;
+			}
+		} else if (!strcmp(key, "textverticalalign")) {
+			if ((i = nameindex(L, -1, verticalaligns, LENGTH(verticalaligns))) < 0)
+				ui_errors_add(at, "**%s** must be baseline, top, middle or bottom", name);
+			else {
+				p->textverticalalign = VAlignBaseline + i;
+				p->set |= SetTextVerticalAlign;
 			}
 		} else if (!strcmp(key, "gap")) {
 			if (!number(L, -1, 1, 0, &v[0]))

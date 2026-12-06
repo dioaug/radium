@@ -395,9 +395,10 @@ clay_layout_init(Drw *drw)
 typedef struct {
 	uint32_t box;
 	uint16_t padding;
+	float offset;
 } ClayFit;
 
-static ClayFit clayfits[64];
+static ClayFit clayfits[128];
 static int nclayfits;
 
 typedef struct {
@@ -434,13 +435,21 @@ claydrawdecor(Drw *drw, Clay_BoundingBox box, const ClayDecor *d)
 	cairo_restore(drw->ctx);
 }
 
+static float
+claytextoffset(const Clay_RenderCommand *cmd)
+{
+	const ClayFit *fit = cmd->userData;
+
+	return (uintptr_t)fit - (uintptr_t)clayfits < sizeof(clayfits) ? fit->offset : 0;
+}
+
 static int
 claytextwidth(const Clay_RenderCommand *cmd, int x)
 {
 	const ClayFit *fit = cmd->userData;
 	Clay_BoundingBox b;
 
-	if ((uintptr_t)fit - (uintptr_t)clayfits >= sizeof(clayfits))
+	if ((uintptr_t)fit - (uintptr_t)clayfits >= sizeof(clayfits) || !fit->box)
 		return 0;
 	b = Clay_GetElementData((Clay_ElementId){ .id = fit->box }).boundingBox;
 	if (cmd->boundingBox.x + cmd->boundingBox.width <= b.x + b.width - fit->padding + 0.01f)
@@ -482,7 +491,7 @@ clay_layout_render(Drw *drw, Clay_RenderCommandArray cmds)
 		case CLAY_RENDER_COMMAND_TYPE_TEXT: {
 			Clay_TextRenderData *t = &cmd->renderData.text;
 
-			drw_text(drw, px.x, px.y, t->stringContents.chars, t->stringContents.length,
+			drw_text(drw, px.x, px.y + roundf(claytextoffset(cmd)), t->stringContents.chars, t->stringContents.length,
 				t->fontId, t->fontSize, t->textColor, claytextwidth(cmd, px.x));
 			break;
 		}
@@ -521,6 +530,7 @@ typedef struct {
 	uint16_t size;
 	uint16_t weight;
 	uint16_t style;
+	uint16_t verticalalign;
 } Fnt;
 
 const int32_t *clay_open_elements(int32_t *n);
@@ -759,7 +769,7 @@ clay_style(const Style *s, int states)
 	int32_t n;
 	const int32_t *open = clay_open_elements(&n);
 
-	if ((s->font || s->fontsize || s->fontweight || s->fontstyle) && n > 0 && nfonts < LENGTH(fonts))
+	if ((s->font || s->fontsize || s->fontweight || s->fontstyle || s->textverticalalign) && n > 0 && nfonts < LENGTH(fonts))
 		fonts[nfonts++] = (Fnt){
 			.depth = n - 1,
 			.element = open[n - 1],
@@ -767,6 +777,7 @@ clay_style(const Style *s, int states)
 			.size = s->fontsize ? s->fontsize : f.size,
 			.weight = s->fontweight ? s->fontweight : f.weight,
 			.style = s->fontstyle ? s->fontstyle : f.style,
+			.verticalalign = s->textverticalalign ? s->textverticalalign : f.verticalalign,
 		};
 	clay_apply_state(&st, &d, NULL);
 	if (!(st.set & SetOutlineColor))
@@ -806,17 +817,40 @@ clay_text_font(Clay_TextElementConfig text, const char *font, uint16_t size, uin
 }
 
 float
-clay_text_baseline(Clay_String s, Clay_TextElementConfig text)
+clay_text_baseline(Clay_String s, Clay_TextElementConfig text, float *height)
 {
 	PangoLayout *layout;
+	int w, h;
 	float b;
 
+	*height = 0;
 	if (!claydrw || !s.length)
 		return 0;
 	layout = createlayout(claydrw, s.chars, s.length, text.fontId, text.fontSize);
 	b = (float)pango_layout_get_baseline(layout) / PANGO_SCALE;
+	pango_layout_get_size(layout, &w, &h);
+	*height = (float)h / PANGO_SCALE;
 	g_object_unref(layout);
 	return b;
+}
+
+Clay_TextElementConfig
+clay_text_offset(Clay_TextElementConfig text, float y)
+{
+	ClayFit *fit = text.userData;
+
+	if (!y || nclayfits >= LENGTH(clayfits))
+		return text;
+	clayfits[nclayfits] = (uintptr_t)fit - (uintptr_t)clayfits < sizeof(clayfits) ? *fit : (ClayFit){0};
+	clayfits[nclayfits].offset = y;
+	text.userData = &clayfits[nclayfits++];
+	return text;
+}
+
+uint16_t
+clay_text_verticalalign(void)
+{
+	return inheritedfont().verticalalign;
 }
 
 Clay_TextElementConfig

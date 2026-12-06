@@ -9,7 +9,7 @@
 enum { ElementNone, ElementBar, ElementGroup, ElementModule, ElementItem, ElementWindow, ElementWidget };
 enum { SetFont = 1 << 0, SetFontSize = 1 << 1, SetFontWeight = 1 << 2, SetFontStyle = 1 << 3, SetGap = 1 << 4,
 	SetWidth = 1 << 5, SetMinWidth = 1 << 6, SetMaxWidth = 1 << 7,
-	SetHeight = 1 << 8, SetMinHeight = 1 << 9, SetMaxHeight = 1 << 10 };
+	SetHeight = 1 << 8, SetMinHeight = 1 << 9, SetMaxHeight = 1 << 10, SetTextVerticalAlign = 1 << 11 };
 
 typedef struct {
 	unsigned int set;
@@ -17,6 +17,7 @@ typedef struct {
 	uint16_t fontsize;
 	uint16_t fontweight;
 	uint16_t fontstyle;
+	uint16_t textverticalalign;
 	uint16_t gap;
 	uint16_t width;
 	uint16_t minwidth;
