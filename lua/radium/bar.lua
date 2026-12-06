@@ -105,12 +105,13 @@ function modules.wintitle(args) end
 ---@field style? radium.theme.properties Styles the module, over the theme
 
 ---@class radium.bar.customargs
----@field [1] string|fun(): any A string to be used as the content, or a function that returns it
+---@field [1] radium.widget|fun(): any The content: a string, a widget from `radium.widgets`, or a function that returns one
 ---@field config? radium.bar.customconfig
 
----Shows a text, and can run a function when it's clicked or scrolled. The module is hidden while the
----text is empty, or when the function returns something that isn't text. After a click or scroll
----function runs, the content function runs again, so the text updates right away.
+---Shows a text or widgets, and can run a function when it's clicked or scrolled. The module is
+---hidden while the text is empty, or when the function returns something that isn't a string or a
+---widget. After a click or scroll function runs, the content function runs again, so the content
+---updates right away.
 ---
 ---```lua
 ---radium.bar.modules.custom({ function() return os.date("%H:%M:%S") end, config = {
@@ -118,6 +119,15 @@ function modules.wintitle(args) end
 ---    onclick = function() print("clicked") end,
 ---    onscrollup = function() print("scrolled up") end,
 ---} })
+---
+---local widgets = require("radium.widgets")
+---radium.bar.modules.custom({
+---    widgets.div({
+---        widgets.text("cpu"),
+---        widgets.div({ style = { backgroundcolor = "#ff0000", size = 4 } }),
+---        style = { gap = 4 },
+---    }),
+---})
 ---```
 ---@param args radium.bar.customargs
 ---@return radium.bar.module

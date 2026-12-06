@@ -1,6 +1,5 @@
 #include <math.h>
 #include <stdbool.h>
-#include <stdlib.h>
 #include <time.h>
 #include "bar.h"
 #include "modules/errors.h"
@@ -269,7 +268,7 @@ static bool ui_bar_runningcontent;
 static bool
 ui_bar_updatecontent(Module *mod, unsigned int generation)
 {
-	char *content;
+	Widget *content;
 
 	mod->updatecontent = true;
 	if (!mod->updatefunc)
@@ -278,12 +277,12 @@ ui_bar_updatecontent(Module *mod, unsigned int generation)
 	content = mod->updatefunc(mod);
 	ui_bar_runningcontent = false;
 	if (generation != ui_bar_generation) {
-		free(content);
+		ui_bar_widgets_free(content);
 		return false;
 	}
 	if (content) {
-		free(mod->children.content);
-		mod->children.content = content;
+		ui_bar_widgets_free(mod->children.root);
+		mod->children.root = content;
 	}
 	return true;
 }
@@ -324,6 +323,12 @@ ui_bar_runupdateintervals(void)
 			ui_bar_draw(mons);
 	}
 	return next < 0 ? -1 : ceil((next - now) * 1000);
+}
+
+unsigned int
+ui_bar_modulesgeneration(void)
+{
+	return ui_bar_generation;
 }
 
 void

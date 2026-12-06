@@ -21,6 +21,7 @@ void ui_bar_setup(void);
 void ui_bar_cleanup(void);
 int ui_bar_runupdateintervals(void);
 void ui_bar_refreshmodules(const char *id);
+unsigned int ui_bar_modulesgeneration(void);
 Monitor *ui_bar_modulemon(int monitormode);
 void ui_bar_draw(Monitor *m);
 void ui_bar_drawall(void);

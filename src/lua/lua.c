@@ -205,22 +205,6 @@ rlua_callref(int ref)
 	call(state);
 }
 
-char *
-rlua_calltext(int ref)
-{
-	char *text = NULL;
-	int base = lua_gettop(state);
-
-	lua_pushcfunction(state, rlua_msghandler);
-	lua_rawgeti(state, LUA_REGISTRYINDEX, ref);
-	if (lua_pcall(state, 0, 1, base + 1) != LUA_OK)
-		fprintf(stderr, "radium: %s\n", lua_tostring(state, -1));
-	else
-		text = strdup(lua_isstring(state, -1) ? lua_tostring(state, -1) : "");
-	lua_settop(state, base);
-	return text;
-}
-
 void
 rlua_unref(int ref)
 {

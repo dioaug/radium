@@ -32,6 +32,7 @@ ui_bar_modules_free(Module *mod)
 	if (mod->freefunc)
 		mod->freefunc(mod);
 	free(mod->children.content);
+	ui_bar_widgets_free(mod->children.root);
 	free(mod->config);
 }
 

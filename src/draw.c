@@ -789,6 +789,15 @@ clay_text(Clay_TextElementConfig text)
 }
 
 Clay_TextElementConfig
+clay_text_inherit(const Style *s, Clay_TextElementConfig text, int states)
+{
+	StateStyle st = claystate(s, states);
+
+	clay_apply_state(&st, NULL, &text);
+	return text;
+}
+
+Clay_TextElementConfig
 clay_text_style(const Style *s, Clay_TextElementConfig text, int states)
 {
 	StateStyle st = claystate(s, states);

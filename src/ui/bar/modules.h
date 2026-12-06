@@ -5,6 +5,7 @@
 #include "../../core.h"
 #include "../../draw.h"
 #include "../styles.h"
+#include "widgets.h"
 #include "../../../lib/clay/clay.h"
 
 struct Module;
@@ -17,7 +18,7 @@ typedef void (*ModLayoutFunc)(struct Module *mod, Monitor *m, bool updatecontent
  * are the X event's button and modifiers. Returns whether the click did
  * something, which makes the bar update the module's content. */
 typedef bool (*ModClickFunc)(struct Module *mod, Monitor *m, int child, unsigned int button, unsigned int state);
-typedef char *(*ModUpdateFunc)(struct Module *mod);
+typedef Widget *(*ModUpdateFunc)(struct Module *mod);
 typedef void (*ModFreeFunc)(struct Module *mod);
 
 /* Groups, modules and children are styled with a Style (see draw.h):
@@ -32,6 +33,7 @@ typedef struct {
 	// char **elements;
 	// size_t num_elements;
 	char *content;
+	Widget *root;
 } ModuleChildren;
 
 typedef struct Module {

@@ -2,4 +2,4 @@
 
 #include "../modules.h"
 
-Module ui_bar_modules_custom(const char *text, double updateinterval);
+Module ui_bar_modules_custom(Widget *root, double updateinterval);

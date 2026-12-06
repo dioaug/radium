@@ -1,4 +1,5 @@
 /* See LICENSE file for copyright and license details. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <lua.h>
@@ -15,6 +16,7 @@
 #include "lua.h"
 #include "lua_bar.h"
 #include "lua_theme.h"
+#include "lua_widgets.h"
 
 #define MODULE "radium.bar.module"
 
@@ -32,6 +34,8 @@ static const struct {
 typedef struct {
 	int content;
 	int handlers[LENGTH(customhandlers)];
+	char *at;
+	bool reported;
 } CustomConfig;
 
 static int
@@ -158,10 +162,45 @@ modules_wintitle(lua_State *L)
 	return 1;
 }
 
-static char *
+static Widget *
+custom_widget(lua_State *L, int idx, const char *at)
+{
+	Widget *w = NULL;
+
+	if (lua_type(L, idx) == LUA_TSTRING || lua_type(L, idx) == LUA_TNUMBER || lua_istable(L, idx))
+		w = rlua_widget(L, idx, "content", at);
+	return w ? w : ui_bar_widgets_text("");
+}
+
+static Widget *
+custom_call(CustomConfig *cfg)
+{
+	lua_State *L = rlua_state();
+	unsigned int generation = ui_bar_modulesgeneration();
+	int base = lua_gettop(L), n;
+	Widget *w = NULL;
+
+	lua_pushcfunction(L, rlua_msghandler);
+	lua_rawgeti(L, LUA_REGISTRYINDEX, cfg->content);
+	if (lua_pcall(L, 0, 1, base + 1) != LUA_OK)
+		fprintf(stderr, "radium: %s\n", lua_tostring(L, -1));
+	else if (generation == ui_bar_modulesgeneration()) {
+		n = ui_errors_count();
+		w = custom_widget(L, -1, cfg->at);
+		if (cfg->reported)
+			while (ui_errors_count() > n)
+				ui_errors_remove(ui_errors_count() - 1);
+		else
+			cfg->reported = ui_errors_count() > n;
+	}
+	lua_settop(L, base);
+	return w;
+}
+
+static Widget *
 custom_update(Module *mod)
 {
-	return rlua_calltext(((CustomConfig *)mod->config)->content);
+	return custom_call(mod->config);
 }
 
 static bool
@@ -185,6 +224,7 @@ custom_free(Module *mod)
 	rlua_unref(cfg->content);
 	for (int i = 0; i < LENGTH(customhandlers); i++)
 		rlua_unref(cfg->handlers[i]);
+	free(cfg->at);
 }
 
 static int
@@ -200,14 +240,15 @@ modules_custom(lua_State *L)
 	CustomConfig *cfg = NULL;
 	StyleProps style;
 	Module *mod;
-	const char *id;
-	char *text = NULL;
+	const char *id, *at;
+	Widget *root = NULL;
 	int contenttype, i, clicks = 0;
 
 	luaL_checktype(L, 1, LUA_TTABLE);
 	lua_settop(L, 1);
 	contenttype = lua_geti(L, 1, 1);
-	luaL_argcheck(L, contenttype == LUA_TSTRING || contenttype == LUA_TFUNCTION, 1, "the content must be a string or a function");
+	luaL_argcheck(L, contenttype == LUA_TSTRING || contenttype == LUA_TNUMBER || contenttype == LUA_TTABLE
+		|| contenttype == LUA_TFUNCTION, 1, "the content must be a string, a widget or a function");
 	lua_getfield(L, 1, "config");
 	luaL_argcheck(L, lua_isnil(L, 3) || lua_istable(L, 3), 1, "config must be a table");
 	if (lua_istable(L, 3)) {
@@ -224,6 +265,9 @@ modules_custom(lua_State *L)
 	}
 	id = configid(L, 3);
 	style = configstyle(L, 3);
+	at = rlua_where(L);
+	if (contenttype != LUA_TFUNCTION)
+		root = custom_widget(L, 2, at);
 	if (contenttype == LUA_TFUNCTION || clicks) {
 		cfg = ecalloc(1, sizeof(*cfg));
 		cfg->content = LUA_NOREF;
@@ -235,16 +279,17 @@ modules_custom(lua_State *L)
 			}
 		}
 		if (contenttype == LUA_TFUNCTION) {
+			cfg->at = at ? estrdup(at) : NULL;
 			lua_pushvalue(L, 2);
 			cfg->content = luaL_ref(L, LUA_REGISTRYINDEX);
-			text = rlua_calltext(cfg->content);
+			if (!(root = custom_call(cfg)))
+				root = ui_bar_widgets_text("");
 		}
 	}
 	mod = lua_newuserdatauv(L, sizeof(*mod), 0);
-	*mod = ui_bar_modules_custom(contenttype == LUA_TSTRING ? lua_tostring(L, 2) : text ? text : "", lua_tonumber(L, 4));
+	*mod = ui_bar_modules_custom(root, lua_tonumber(L, 4));
 	mod->id = id;
 	mod->style = style;
-	free(text);
 	luaL_setmetatable(L, MODULE);
 	if (cfg) {
 		mod->config = cfg;

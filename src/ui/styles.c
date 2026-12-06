@@ -25,6 +25,7 @@ static const struct {
 	{ ElementModule, "errors", NULL, CENTERED },
 	{ ElementModule, "systray", NULL, CENTERED },
 	{ ElementItem, "systray", "icon", CENTERED },
+	{ ElementWidget, NULL, NULL, { .layout = { .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } } },
 };
 
 static const char *sides[] = { "left", "center", "right" };
