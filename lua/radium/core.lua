@@ -12,10 +12,18 @@
 local radium = {}
 
 ---@class radium.preferences
----@field compositor? boolean Composites the windows, which draws the "window" style's `cornerradius`, `opacity`, `shadow` and outline and makes transparent windows see through, `true` if this isn't specified
+---@field compositor? radium.preferences.compositor
 ---@field defaultlayout? radium.layoutid The layout of the tags that don't set one, `"spiral"` if this isn't specified
 ---@field modkey? radium.modkey The modifier that `"mod"` stands for in keybinds, `"mod4"` (Super) if this isn't specified
 ---@field windows? radium.preferences.windows
+
+---@class radium.preferences.compositor
+---@field enabled? boolean Composites the windows, which draws the "window" style's `cornerradius`, `opacity`, `shadow` and outline and makes transparent windows see through, `true` if this isn't specified
+---@field backend? radium.compositorbackend How the compositor gets OpenGL, `"glx"` if this isn't specified
+
+---@alias radium.compositorbackend
+---| "glx" # Through the X server's GLX, works on most drivers including NVIDIA's
+---| "egl" # Through EGL, which opens the GPU driver itself, for when GLX is missing or broken. Mesa drivers only
 
 ---@class radium.preferences.windows
 ---@field resizestep? integer The pixels `radium.windows.selected.resize()` moves by, 50 if this isn't specified

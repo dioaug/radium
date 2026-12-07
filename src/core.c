@@ -37,6 +37,7 @@ static unsigned int modkey;
 int resizestep;
 int borderwidth;
 int compositing;
+int compositorbackend;
 static void (*handler[LASTEvent]) (XEvent *) = {
 	[ButtonPress] = buttonpress,
 	[ButtonRelease] = buttonrelease,
@@ -249,7 +250,7 @@ applyconfig(Tag *old, unsigned int n)
 	for (m = mons; m; m = m->next)
 		if (m->sp)
 			restack(m);
-	compositor_enable(compositing);
+	compositor_enable(compositing, compositorbackend);
 	ui_errors_hold(0);
 	ui_bar_hold(0);
 	updatesystray(0);
@@ -2140,7 +2141,7 @@ setup(void)
 	grabkeys();
 	updateborders();
 	focus(NULL);
-	compositor_enable(compositing);
+	compositor_enable(compositing, compositorbackend);
 }
 
 void

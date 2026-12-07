@@ -1,10 +1,12 @@
 /* See LICENSE file for copyright and license details. */
 #include <limits.h>
+#include <string.h>
 #include <strings.h>
 #include <lua.h>
 #include <lauxlib.h>
 
 #include "../core.h"
+#include "../compositor/compositor.h"
 #include "../config.h"
 #include "../layouts.h"
 #include "../ui/errors.h"
@@ -101,17 +103,33 @@ void
 rlua_windows_preferences(lua_State *L)
 {
 	lua_Integer step = defaultresizestep;
-	int base = lua_gettop(L), isint, composite = 1;
+	int base = lua_gettop(L), isint, composite = 1, backend = CompositorGLX;
+	const char *name;
 
 	luaL_getsubtable(L, LUA_REGISTRYINDEX, LUA_LOADED_TABLE);
 	if (lua_getfield(L, -1, "radium") == LUA_TTABLE) {
 		lua_pushliteral(L, "preferences");
 		if (lua_rawget(L, -2) == LUA_TTABLE) {
 			lua_pushliteral(L, "compositor");
-			if (lua_rawget(L, -2) == LUA_TBOOLEAN)
-				composite = lua_toboolean(L, -1);
-			else if (!lua_isnil(L, -1))
-				ui_errors_add(NULL, "**radium.preferences.compositor** must be true or false, got %s", luaL_typename(L, -1));
+			if (lua_rawget(L, -2) == LUA_TTABLE) {
+				lua_pushliteral(L, "enabled");
+				if (lua_rawget(L, -2) == LUA_TBOOLEAN)
+					composite = lua_toboolean(L, -1);
+				else if (!lua_isnil(L, -1))
+					ui_errors_add(NULL, "**radium.preferences.compositor.enabled** must be true or false, got %s", luaL_typename(L, -1));
+				lua_pop(L, 1);
+				lua_pushliteral(L, "backend");
+				if (lua_rawget(L, -2) == LUA_TSTRING) {
+					name = lua_tostring(L, -1);
+					if (!strcmp(name, "egl"))
+						backend = CompositorEGL;
+					else if (strcmp(name, "glx"))
+						ui_errors_add(NULL, "Cannot use **%s** as **radium.preferences.compositor.backend**, it must be \"glx\" or \"egl\"", name);
+				} else if (!lua_isnil(L, -1))
+					ui_errors_add(NULL, "**radium.preferences.compositor.backend** must be \"glx\" or \"egl\", got %s", luaL_typename(L, -1));
+				lua_pop(L, 1);
+			} else if (!lua_isnil(L, -1))
+				ui_errors_add(NULL, "**radium.preferences.compositor** must be a table, got %s", luaL_typename(L, -1));
 			lua_pop(L, 1);
 			lua_pushliteral(L, "windows");
 			if (lua_rawget(L, -2) == LUA_TTABLE) {
@@ -130,6 +148,7 @@ rlua_windows_preferences(lua_State *L)
 	lua_settop(L, base);
 	resizestep = step;
 	compositing = composite;
+	compositorbackend = backend;
 }
 
 int

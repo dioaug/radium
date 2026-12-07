@@ -4,6 +4,8 @@
 
 #include "../draw.h"
 
+enum { CompositorGLX, CompositorEGL };
+
 typedef struct {
 	Clay_CornerRadius radius;
 	float opacity;
@@ -12,7 +14,7 @@ typedef struct {
 } CompositorStyle;
 
 void compositor_cleanup(void);
-void compositor_enable(int enable);
+void compositor_enable(int enable, int backend);
 void compositor_setstyle(Window w, const CompositorStyle *s);
 void compositor_unsetstyle(Window w);
 int compositor_xerror(Display *d, XErrorEvent *ee);

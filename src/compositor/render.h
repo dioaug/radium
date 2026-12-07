@@ -3,17 +3,20 @@
 #include <X11/Xlib.h>
 #include <GL/gl.h>
 #include <GL/glx.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 
 #include "compositor.h"
 
 typedef struct {
 	GLXPixmap glx;
+	EGLImageKHR image;
 	GLuint id;
 	int yinverted;
 	int opaque;
 } Texture;
 
-int render_init(Display *d, int screen, Window target, char *error, size_t size);
+int render_init(Display *d, int screen, Window target, int backend, char *error, size_t size);
 void render_cleanup(void);
 int render_bind(Texture *t, Pixmap pixmap, int depth);
 void render_rebind(Texture *t);

@@ -71,7 +71,7 @@ static pthread_t thread;
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t started = PTHREAD_COND_INITIALIZER;
 static int wake[2] = { -1, -1 };
-static int running, stopping, status;
+static int running, stopping, status, backend;
 static WinStyle *styles;
 static size_t nstyles, capstyles;
 
@@ -714,7 +714,7 @@ initialize(void)
 	}
 	XUngrabServer(display);
 	XSetSelectionOwner(display, cm, owner, CurrentTime);
-	if (!render_init(display, screen, overlay, failure, sizeof failure))
+	if (!render_init(display, screen, overlay, backend, failure, sizeof failure))
 		return 0;
 	updatebackground();
 	resetframes();
@@ -881,12 +881,14 @@ compositor_cleanup(void)
 }
 
 void
-compositor_enable(int enable)
+compositor_enable(int enable, int b)
 {
-	if (enable && !running)
-		start();
-	else if (!enable && running)
+	if (running && (!enable || b != backend))
 		stop();
+	if (enable && !running) {
+		backend = b;
+		start();
+	}
 }
 
 void

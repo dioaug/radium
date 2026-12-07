@@ -308,6 +308,7 @@ extern Monitor *mons, *selmon;
 extern int resizestep;
 extern int borderwidth;
 extern int compositing;
+extern int compositorbackend;
 
 extern Atom netatom[NetLast];
 

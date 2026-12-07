@@ -1,7 +1,9 @@
 /* See LICENSE file for copyright and license details. */
 #define GL_GLEXT_PROTOTYPES
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -9,6 +11,8 @@
 #include <GL/glext.h>
 #include <GL/glx.h>
 #include <GL/glxext.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 
 #include "../util.h"
 #include "render.h"
@@ -46,6 +50,13 @@ static GLint locations[ProgramLast][UniLast];
 static PixmapConfig pixmapconfigs[33];
 static PFNGLXBINDTEXIMAGEEXTPROC bindteximage;
 static PFNGLXRELEASETEXIMAGEEXTPROC releaseteximage;
+static EGLDisplay edisplay = EGL_NO_DISPLAY;
+static EGLContext econtext = EGL_NO_CONTEXT;
+static EGLSurface esurface = EGL_NO_SURFACE;
+static PFNEGLCREATEIMAGEKHRPROC createimage;
+static PFNEGLDESTROYIMAGEKHRPROC destroyimage;
+static void (*imagetexture)(GLenum target, void *image);
+static int backend;
 static int width, height, bufferage;
 
 static int
@@ -72,6 +83,8 @@ hasextension(const char *list, const char *name)
 static void (*
 proc(const char *name))(void)
 {
+	if (backend == CompositorEGL)
+		return eglGetProcAddress(name);
 	return glXGetProcAddressARB((const GLubyte *)name);
 }
 
@@ -125,7 +138,7 @@ program(const char *fragment, char *error, size_t size)
 static PixmapConfig *
 pixmapconfig(int depth)
 {
-	PixmapConfig *pc;
+	PixmapConfig *pc = NULL;
 	GLXFBConfig *configs;
 	XVisualInfo *vi;
 	int i, n, rgb, rgba, score, best = -1, bestscore = 0;
@@ -244,19 +257,15 @@ use(int p, int x, int y, int w, int h)
 	glUniform2f(locations[p][UniSize], w, h);
 }
 
-int
-render_init(Display *d, int s, Window target, char *error, size_t size)
+static int
+initglx(Window target, Visual *visual, char *error, size_t size)
 {
 	PFNGLXSWAPINTERVALEXTPROC swapext;
 	PFNGLXSWAPINTERVALMESAPROC swapmesa;
-	XWindowAttributes wa;
 	GLXFBConfig *configs, config = NULL;
 	const char *extensions;
-	int i, j, n, major, minor, score, bestscore = 0;
+	int i, n, major, minor, score, bestscore = 0;
 
-	display = d;
-	screen = s;
-	memset(pixmapconfigs, 0, sizeof pixmapconfigs);
 	if (!glXQueryVersion(display, &major, &minor) || (major == 1 && minor < 3)) {
 		snprintf(error, size, "it needs GLX 1.3");
 		return 0;
@@ -265,16 +274,13 @@ render_init(Display *d, int s, Window target, char *error, size_t size)
 	if (!hasextension(extensions, "GLX_EXT_texture_from_pixmap")
 	|| !(bindteximage = (PFNGLXBINDTEXIMAGEEXTPROC)proc("glXBindTexImageEXT"))
 	|| !(releaseteximage = (PFNGLXRELEASETEXIMAGEEXTPROC)proc("glXReleaseTexImageEXT"))) {
-		snprintf(error, size, "OpenGL has no GLX_EXT_texture_from_pixmap");
-		return 0;
-	}
-	if (!XGetWindowAttributes(display, target, &wa)) {
-		snprintf(error, size, "it has no overlay window");
+		snprintf(error, size, "OpenGL has no GLX_EXT_texture_from_pixmap, "
+			"try radium.preferences.compositor.backend = \"egl\"");
 		return 0;
 	}
 	if ((configs = glXGetFBConfigs(display, screen, &n))) {
 		for (i = 0; i < n; i++) {
-			if (attrib(configs[i], GLX_VISUAL_ID) != (int)XVisualIDFromVisual(wa.visual)
+			if (attrib(configs[i], GLX_VISUAL_ID) != (int)XVisualIDFromVisual(visual)
 			|| !attrib(configs[i], GLX_DOUBLEBUFFER) || !(attrib(configs[i], GLX_RENDER_TYPE) & GLX_RGBA_BIT)
 			|| !(attrib(configs[i], GLX_DRAWABLE_TYPE) & GLX_WINDOW_BIT))
 				continue;
@@ -307,6 +313,99 @@ render_init(Display *d, int s, Window target, char *error, size_t size)
 	&& (swapmesa = (PFNGLXSWAPINTERVALMESAPROC)proc("glXSwapIntervalMESA")))
 		swapmesa(1);
 	bufferage = hasextension(extensions, "GLX_EXT_buffer_age");
+	return 1;
+}
+
+static EGLint
+eglattrib(EGLConfig config, EGLint attribute)
+{
+	EGLint v = 0;
+
+	eglGetConfigAttrib(edisplay, config, attribute, &v);
+	return v;
+}
+
+static int
+initegl(Window target, Visual *visual, char *error, size_t size)
+{
+	static const EGLint attrs[] = { EGL_SURFACE_TYPE, EGL_WINDOW_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_BIT,
+		EGL_RED_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_NONE };
+	EGLConfig *configs, config = NULL;
+	EGLint i, n = 0, score, bestscore = 0;
+	const char *extensions;
+
+	if ((edisplay = eglGetPlatformDisplay(EGL_PLATFORM_X11_KHR, display, NULL)) == EGL_NO_DISPLAY
+	|| !eglInitialize(edisplay, NULL, NULL)) {
+		edisplay = EGL_NO_DISPLAY;
+		snprintf(error, size, "EGL can't use the X11 display");
+		return 0;
+	}
+	extensions = eglQueryString(edisplay, EGL_EXTENSIONS);
+	if (!hasextension(extensions, "EGL_KHR_image_pixmap")
+	|| !(createimage = (PFNEGLCREATEIMAGEKHRPROC)proc("eglCreateImageKHR"))
+	|| !(destroyimage = (PFNEGLDESTROYIMAGEKHRPROC)proc("eglDestroyImageKHR"))) {
+		snprintf(error, size, "EGL has no EGL_KHR_image_pixmap");
+		return 0;
+	}
+	if (!eglBindAPI(EGL_OPENGL_API)) {
+		snprintf(error, size, "EGL has no desktop OpenGL");
+		return 0;
+	}
+	if (eglChooseConfig(edisplay, attrs, NULL, 0, &n) && n > 0) {
+		configs = ecalloc(n, sizeof(*configs));
+		if (eglChooseConfig(edisplay, attrs, configs, n, &n)) {
+			for (i = 0; i < n; i++) {
+				if (eglattrib(configs[i], EGL_NATIVE_VISUAL_ID) != (EGLint)XVisualIDFromVisual(visual))
+					continue;
+				score = (eglattrib(configs[i], EGL_SAMPLES) > 0) * 1000
+					+ eglattrib(configs[i], EGL_DEPTH_SIZE) + eglattrib(configs[i], EGL_STENCIL_SIZE);
+				if (!config || score < bestscore) {
+					config = configs[i];
+					bestscore = score;
+				}
+			}
+		}
+		free(configs);
+	}
+	if (!config) {
+		snprintf(error, size, "EGL has no config for the screen's visual");
+		return 0;
+	}
+	if ((econtext = eglCreateContext(edisplay, config, EGL_NO_CONTEXT, NULL)) == EGL_NO_CONTEXT) {
+		snprintf(error, size, "it can't create an OpenGL context");
+		return 0;
+	}
+	if ((esurface = eglCreateWindowSurface(edisplay, config, (EGLNativeWindowType)target, NULL)) == EGL_NO_SURFACE
+	|| !eglMakeCurrent(edisplay, esurface, esurface, econtext)) {
+		snprintf(error, size, "it can't use its OpenGL context");
+		return 0;
+	}
+	if (!hasextension((const char *)glGetString(GL_EXTENSIONS), "GL_OES_EGL_image")
+	|| !(imagetexture = (void (*)(GLenum, void *))proc("glEGLImageTargetTexture2DOES"))) {
+		snprintf(error, size, "OpenGL has no GL_OES_EGL_image");
+		return 0;
+	}
+	eglSwapInterval(edisplay, 1);
+	bufferage = hasextension(extensions, "EGL_EXT_buffer_age");
+	return 1;
+}
+
+int
+render_init(Display *d, int s, Window target, int b, char *error, size_t size)
+{
+	XWindowAttributes wa;
+	int i, j;
+
+	display = d;
+	screen = s;
+	backend = b;
+	memset(pixmapconfigs, 0, sizeof pixmapconfigs);
+	if (!XGetWindowAttributes(display, target, &wa)) {
+		snprintf(error, size, "it has no overlay window");
+		return 0;
+	}
+	if (!(backend == CompositorEGL ? initegl : initglx)(target, wa.visual, error, size))
+		return 0;
 	for (i = 0; i < ProgramLast; i++) {
 		if (!(programs[i] = program(fragmentshaders[i], error, size)))
 			return 0;
@@ -328,18 +427,31 @@ render_cleanup(void)
 
 	if (!display)
 		return;
-	if (context) {
+	if (context || econtext)
 		for (i = 0; i < ProgramLast; i++)
 			if (programs[i])
 				glDeleteProgram(programs[i]);
+	if (context) {
 		glXMakeContextCurrent(display, None, None, NULL);
 		glXDestroyContext(display, context);
 	}
 	if (drawable)
 		glXDestroyWindow(display, drawable);
+	if (edisplay != EGL_NO_DISPLAY) {
+		eglMakeCurrent(edisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+		if (econtext != EGL_NO_CONTEXT)
+			eglDestroyContext(edisplay, econtext);
+		if (esurface != EGL_NO_SURFACE)
+			eglDestroySurface(edisplay, esurface);
+		eglTerminate(edisplay);
+		eglReleaseThread();
+	}
 	memset(programs, 0, sizeof programs);
 	context = NULL;
 	drawable = 0;
+	edisplay = EGL_NO_DISPLAY;
+	econtext = EGL_NO_CONTEXT;
+	esurface = EGL_NO_SURFACE;
 	display = NULL;
 	bufferage = 0;
 }
@@ -347,22 +459,34 @@ render_cleanup(void)
 int
 render_bind(Texture *t, Pixmap pixmap, int depth)
 {
-	PixmapConfig *pc = pixmapconfig(depth);
+	static const EGLint imageattrs[] = { EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE };
 	int attrs[] = { GLX_TEXTURE_TARGET_EXT, GLX_TEXTURE_2D_EXT, GLX_TEXTURE_FORMAT_EXT, 0, None };
+	PixmapConfig *pc = NULL;
 
-	if (!pc)
-		return 0;
-	attrs[3] = pc->format;
-	if (!(t->glx = glXCreatePixmap(display, pc->config, pixmap, attrs)))
-		return 0;
+	if (backend == CompositorEGL) {
+		if (!(t->image = createimage(edisplay, EGL_NO_CONTEXT, EGL_NATIVE_PIXMAP_KHR,
+		(EGLClientBuffer)(uintptr_t)pixmap, imageattrs)))
+			return 0;
+	} else {
+		if (!(pc = pixmapconfig(depth)))
+			return 0;
+		attrs[3] = pc->format;
+		if (!(t->glx = glXCreatePixmap(display, pc->config, pixmap, attrs)))
+			return 0;
+	}
 	glGenTextures(1, &t->id);
 	glBindTexture(GL_TEXTURE_2D, t->id);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-	bindteximage(display, t->glx, GLX_FRONT_LEFT_EXT, NULL);
-	t->yinverted = pc->yinverted;
+	if (backend == CompositorEGL) {
+		imagetexture(GL_TEXTURE_2D, t->image);
+		t->yinverted = 1;
+	} else {
+		bindteximage(display, t->glx, GLX_FRONT_LEFT_EXT, NULL);
+		t->yinverted = pc->yinverted;
+	}
 	t->opaque = depth != 32;
 	return 1;
 }
@@ -370,6 +494,8 @@ render_bind(Texture *t, Pixmap pixmap, int depth)
 void
 render_rebind(Texture *t)
 {
+	if (backend == CompositorEGL)
+		return;
 	glBindTexture(GL_TEXTURE_2D, t->id);
 	releaseteximage(display, t->glx, GLX_FRONT_LEFT_EXT);
 	bindteximage(display, t->glx, GLX_FRONT_LEFT_EXT, NULL);
@@ -378,13 +504,18 @@ render_rebind(Texture *t)
 void
 render_unbind(Texture *t)
 {
-	if (!t->glx)
+	if (!t->glx && !t->image)
 		return;
-	glBindTexture(GL_TEXTURE_2D, t->id);
-	releaseteximage(display, t->glx, GLX_FRONT_LEFT_EXT);
-	glBindTexture(GL_TEXTURE_2D, 0);
+	if (t->glx) {
+		glBindTexture(GL_TEXTURE_2D, t->id);
+		releaseteximage(display, t->glx, GLX_FRONT_LEFT_EXT);
+		glBindTexture(GL_TEXTURE_2D, 0);
+	}
 	glDeleteTextures(1, &t->id);
-	glXDestroyPixmap(display, t->glx);
+	if (t->glx)
+		glXDestroyPixmap(display, t->glx);
+	if (t->image)
+		destroyimage(edisplay, t->image);
 	memset(t, 0, sizeof *t);
 }
 
@@ -416,9 +547,15 @@ int
 render_age(void)
 {
 	unsigned int age = 0;
+	EGLint eage = 0;
 
-	if (bufferage)
-		glXQueryDrawable(display, drawable, GLX_BACK_BUFFER_AGE_EXT, &age);
+	if (!bufferage)
+		return 0;
+	if (backend == CompositorEGL) {
+		eglQuerySurface(edisplay, esurface, EGL_BUFFER_AGE_EXT, &eage);
+		return eage;
+	}
+	glXQueryDrawable(display, drawable, GLX_BACK_BUFFER_AGE_EXT, &age);
 	return age;
 }
 
@@ -513,5 +650,8 @@ render_window(const Texture *t, int x, int y, int w, int h, const XRectangle *re
 void
 render_end(void)
 {
-	glXSwapBuffers(display, drawable);
+	if (backend == CompositorEGL)
+		eglSwapBuffers(edisplay, esurface);
+	else
+		glXSwapBuffers(display, drawable);
 }

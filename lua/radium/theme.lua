@@ -42,7 +42,7 @@ local theme = {}
 ---| "bar modules module.systray icon" # The box around each tray icon. Its size, width and height set the icon (16 by 16 pixels by default)
 ---| "bar modules module.errors"
 ---| "bar modules module.time"
----| "window" # Every window. Takes `bordercolor`, `borderwidth`, `cornerradius`, `opacity`, `shadow`, `outlinecolor` and `outlinewidth`. All but the border need `radium.preferences.compositor`
+---| "window" # Every window. Takes `bordercolor`, `borderwidth`, `cornerradius`, `opacity`, `shadow`, `outlinecolor` and `outlinewidth`. All but the border need `radium.preferences.compositor.enabled`
 ---| string
 
 ---`"#rrggbb"` or `"#rrggbbaa"`, or the short `"#rgb"` and `"#rgba"`.
